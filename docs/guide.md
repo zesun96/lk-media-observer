@@ -1,0 +1,118 @@
+# Setup and integration
+
+[Project home](../README.md) · [Chinese guide](guide.zh-CN.md)
+
+Run commands from the repository root. The tested versions are LiveKit Server 1.13.5, livekit-client 2.21.0 and LiveKit CLI 2.18.2.
+
+## Run the collector
+
+Build the console once, then use the Go command to serve it from `dist/`.
+
+```sh
+npm ci
+npm run build
+go build -o bin/observer ./cmd/observer
+bin/observer -demo
+```
+
+Open [the local console](http://127.0.0.1:8790/). Demo mode uses in-memory meetings and disables ingestion. For real data, set `OBSERVER_INGEST_KEY` in the service environment and start the binary without `-demo`. On Windows, use `bin/observer.exe`.
+
+| Setting | Purpose |
+| --- | --- |
+| `OBSERVER_ADDR` | HTTP listener. Defaults to `127.0.0.1:8790`. The `-addr` flag takes precedence. |
+| `OBSERVER_INGEST_KEY` | Server credential for ingestion and token issuance. Use a unique random value of at least 24 characters. |
+| `OBSERVER_ADMIN_KEY` | Report access. Required for non-loopback listeners. Use a separate random value of at least 24 characters. |
+| `OBSERVER_FILE` | Local journal path. Defaults to `data/records.jsonl`. |
+| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | Set the HTTP URL to use ClickHouse. The user defaults to `default`. |
+| `OBSERVER_ORIGIN` | Exact browser origin allowed for cross-origin requests to `/api/ingest`. |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Enable signature verification for LiveKit webhooks. |
+
+Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and Grafana together. Set distinct values for both observer keys, `CLICKHOUSE_PASSWORD` and `GF_SECURITY_ADMIN_PASSWORD`, then run `docker compose up -d --build`. The [systemd installer](../deploy/install-user.sh) supports a separate Linux user deployment. See the [Chinese deployment notes](guide.zh-CN.md) for the existing LAN instance.
+
+## Connect LiveKit Server
+
+1. Build the instrumented server with `go run ./cmd/sfu-build -src ../others/livekit-server -out bin/livekit-observed`. Adjust the source path as needed. The build uses a temporary Go overlay. Test the resulting binary on a staging node with your existing LiveKit configuration.
+2. Set `OBSERVER_URL` to the collector base URL and provide `OBSERVER_INGEST_KEY` in the SFU process environment. Both are required. The exporter queues up to 8,192 records, sends batches of up to 500 every 500 ms or when full, and makes up to three attempts.
+3. For lifecycle events, configure LiveKit's `webhook.api_key` and point `webhook.urls` at the collector's `/api/webhook`. Configure the matching API credentials on the collector.
+4. For node metrics, enable `prometheus.port` on the SFU and add the reachable scrape address to `deploy/targets/livekit.json`. For example, use `[{"targets":["127.0.0.1:6789"]}]` when Prometheus and the SFU share a host network. See the [alert rules](../deploy/rules.yml).
+5. To forward recognized events from JSON logs, build `go build -o bin/log-forward ./cmd/log-forward` and pipe the logs to `bin/log-forward` with the same observer environment variables.
+
+## Connect clients
+
+Build the client with `npm run sdk` and run `npm pack ./sdk --pack-destination bin` after creating the binary directory. Install the resulting archive in the application alongside `livekit-client`.
+
+The application backend must verify the user's ownership of the room SID, participant SID and join ID. It can then send `{"room":"RM_x","peer":"PA_y","joinId":"opaque-id"}` to `POST /api/token` using the ingestion key as a bearer token. Return only the scoped token and its expiry to the client. Tokens last two hours. The example uses an application-owned route at `/backend/observer-token`.
+
+```ts
+import { observeRoom, replayPending } from '@lk-media-observer/client'
+import { observeRTC } from '@lk-media-observer/client/observertc'
+import { rtcStats } from '@lk-media-observer/client/rtcstats'
+
+const delivery = {
+  offline: {namespace: stableOpaqueAccountId}, // Keep this stable across logins for the same tenant and account.
+  endpoint: observerBaseURL, // Clients only need POST /api/ingest.
+  token: async (scope: import('@lk-media-observer/client').Scope) => {
+    const response = await fetch('/backend/observer-token', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(scope),
+    })
+    if (!response.ok) throw Error('Observer token unavailable')
+    return (await response.json()).token
+  },
+  onError: (error: unknown) => console.warn('Observer', String(error)),
+}
+// After login, replay pending records even if the user does not join a room.
+void replayPending(delivery)
+
+// Install before joining. The watcher also replays pending records on startup.
+const watcher = observeRoom(room, {
+  ...delivery,
+  diagnostics: observeRTC, // Optional browser diagnostics.
+  trace: rtcStats, // Enable tracing for selected browser sessions.
+  joinId: opaqueJoinId, // Use a fresh opaque ID from the backend for each explicit join.
+  platform: 'web', // Use 'ios' or 'android' on React Native.
+  intervalMs: 5000, maxTracks: 16,
+})
+await room.connect(url, accessToken)
+
+// Call this from the application's leave handler.
+async function leaveRoom() {
+  try {
+    await room.disconnect()
+  } finally {
+    await watcher.stop()
+  }
+}
+```
+
+Use a new join ID for each explicit join and retain it through automatic reconnects. The watcher samples up to 16 tracks every five seconds by default. Log initial connection failures in the application when room and participant SIDs are unavailable.
+
+- **Web** — Enable [ObserveRTC](../sdk/observertc.ts) for quality estimates and [rtcStats](../sdk/rtcstats.ts) for selected connection traces. Install tracing before connecting. It wraps the page's peer connection constructor until reload. The adapter reads LiveKit internals, so rerun browser tests after SDK upgrades.
+- **React Native** — Register WebRTC globals, use an authenticated absolute URL for the token request and omit the optional browser plugins. Pass `store: asyncStorageQueue(AsyncStorage)` inside `offline`. Call `watcher.flush()` on network recovery and `watcher.persist()` before backgrounding. The storage adapter has mock coverage only.
+- **C++** — See the [adapter](../sdk/cpp/observer.hpp) and [example](../tests/cpp.cpp). Send batches to `POST /api/ingest` from a worker and update the peer SID with `SetPeer` when it changes.
+
+## Recover after an outage
+
+With `offline.namespace`, the browser uses IndexedDB. Keep the namespace stable per tenant and account. Stop the previous watcher before switching accounts. Without persistence the queue holds 1,024 records in memory.
+
+The persistent queue defaults to 8,192 records per watcher and expires entries after seven days on use. Under pressure it drops old samples before events. A successful HTTP 204 acknowledges a batch. Retries preserve the original IDs and timestamps. The application backend must be able to authorize historical joins for replay. Use `watcher.status()` to inspect pending records, drops, storage errors and retries.
+
+Cleared storage, interrupted writes, capacity limits and prolonged disconnection can leave gaps. Cross-check missing intervals against SFU data, webhooks and logs.
+
+## Read a report
+
+Query `GET /api/report?room=RM_x&peer=PA_y&from=...&to=...&origin=client` with the admin bearer token when configured. Times are Unix milliseconds. The start is inclusive and the end exclusive. The default window is 15 minutes and the maximum is 24 hours.
+
+Omit `room` to list rooms. Omit `origin` to prefer SFU samples and fall back to client data. The participant filter narrows charts and details while totals remain room-wide. Keep SFU and client traffic separate. ClickHouse deduplicates by room, time and ID and retains records for 14 days. A partial result indicates that you should narrow the query.
+
+## Development
+
+See [the server entry point](../cmd/observer/main.go), [wire format](../internal/telemetry/row.go), [storage interface](../internal/store/store.go) and [report aggregation](../internal/report/analyze.go).
+
+```sh
+go test ./...
+go vet ./...
+npm test
+```
+
+On Windows, [the integration script](../tests/livekit.ps1) runs against local binaries. Add `-Browser` to exercise synthetic video, connection tracing and offline replay with Chrome.

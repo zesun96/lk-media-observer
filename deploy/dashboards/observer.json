@@ -1,0 +1,138 @@
+{
+  "title": "LiveKit Observer",
+  "uid": "lk-observer",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "采集吞吐 · 条/秒",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(observer_rows_total[2m])"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "采集异常 · 次/分钟",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (__name__) (increase({__name__=~\"observer_rejected_total|observer_storage_errors_total|observer_warning_samples_total\"}[1m]))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "SFU 上下行 · Mbps",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (node_id,direction) (rate(livekit_packet_bytes[1m]))*8/1e6"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "SFU 下行重传 · Mbps",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (node_id) (rate(livekit_packet_bytes{direction=\"outgoing\",transmission=\"retransmit\"}[1m]))*8/1e6"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "参与者",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "livekit_participant_total"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "房间",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "livekit_room_total"
+        }
+      ]
+    }
+  ]
+}

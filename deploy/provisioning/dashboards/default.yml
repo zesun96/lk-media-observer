@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: LiveKit
+    type: file
+    options:
+      path: ${OBSERVER_DASHBOARDS}

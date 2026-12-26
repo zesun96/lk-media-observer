@@ -1,0 +1,13 @@
+.git
+.tmp
+node_modules
+bin
+data
+dist
+sdk/dist
+.env
+*.log
+state
+tools
+*.tgz
+deploy/targets

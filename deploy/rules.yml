@@ -1,0 +1,17 @@
+groups:
+  - name: lk-observer
+    rules:
+      - alert: ObserverDown
+        expr: up{job="observer"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: IngestFailures
+        expr: increase(observer_storage_errors_total[2m]) > 0
+        labels: {severity: critical}
+      - alert: ClientQualityWarnings
+        expr: increase(observer_warning_samples_total[2m]) >= 5
+        labels: {severity: warning}
+      - alert: LiveKitRetransmitRatio
+        expr: sum by(node_id) (rate(livekit_packet_bytes{direction="outgoing",transmission="retransmit"}[2m])) / sum by(node_id) (rate(livekit_packet_bytes{direction="outgoing"}[2m])) > 0.08
+        for: 1m
+        labels: {severity: warning}

@@ -1,0 +1,866 @@
+﻿import React, { useState, useEffect, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { Trend, time, type Totals } from "./chart";
+import "./style.css";
+
+type Room = Totals & {
+  Room: string;
+  Name: string;
+  Node: string;
+  Peers: number;
+  Clients: number;
+  First: number;
+  Last: number;
+  Origin: string;
+  Reconnects: number;
+};
+type Edge = Totals & {
+  Peer: string;
+  Track: string;
+  Source: string;
+  Dir: string;
+  Publisher: string;
+  Width: number;
+  Height: number;
+  FPS: number;
+  Layers?: Record<string, number>;
+  Nacks: number;
+  PLI: number;
+};
+type Event = {
+  source?: string;
+  at: number;
+  kind: string;
+  origin: string;
+  dir?: string;
+  peer?: string;
+  track?: string;
+  node?: string;
+  reason?: string;
+  joinId?: string;
+  platform?: string;
+  version?: string;
+  duration?: number;
+};
+type Report = {
+  Rooms: Room[];
+  Step: number;
+  Points: Totals[];
+  Edges: Edge[];
+  Events: Event[];
+  Alerts: {
+    At: number;
+    Title: string;
+    Level: string;
+    Evidence: string;
+    Peer: string;
+  }[];
+  Partial: boolean;
+  From: number;
+  To: number;
+};
+const size = (n: number) => {
+  const i = n ? Math.min(4, Math.floor(Math.log10(n) / 3)) : 0;
+  return (
+    (n / 1000 ** i).toLocaleString("en-US", { maximumFractionDigits: 2 }) +
+    " " +
+    ["B", "KB", "MB", "GB", "TB"][i]
+  );
+};
+const pct = (a: number, b: number) =>
+  b ? ((a * 100) / b).toFixed(2) + "%" : "—";
+const label: Record<string, string> = {
+  camera: "摄像头",
+  microphone: "麦克风",
+  screen_share: "屏幕共享",
+  screen_share_audio: "共享音频",
+  signal: "信令",
+  data: "数据",
+};
+const origins: Record<string, string> = {
+  sfu: "SFU 实测",
+  client: "客户端样本",
+  events: "仅事件",
+};
+const download = (r: Report) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+  );
+  a.download = "observer-" + r.Rooms[0].Room + "-" + r.To + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+};
+function Table({
+  data,
+  focus,
+  setFocus,
+}: {
+  data: Report;
+  focus: string;
+  setFocus: (s: string) => void;
+}) {
+  const [tab, change] = useState(() => {
+      const view = new URLSearchParams(location.search).get("view");
+      return view === "rtcstats" ? 5 : view === "observertc" ? 4 : 0;
+    }),
+    [pc, selectPC] = useState(""),
+    [term, search] = useState(""),
+    [page, setPage] = useState(0),
+    [sort, setSort] = useState<"Down" | "RTX" | "RTT" | "Up">("Down");
+  const matches = (...v: (string | undefined)[]) =>
+    v.join(" ").toLowerCase().includes(term.toLowerCase());
+  const edges = data.Edges.filter((e) =>
+    matches(e.Peer, e.Track, e.Publisher, e.Source, label[e.Source]),
+  ).sort((a, b) => b[sort] - a[sort]);
+  const diagnostics = data.Events.filter(
+    (e) => e.origin === "client" && e.kind.startsWith("observertc"),
+  );
+  const scores = diagnostics
+    .filter((e) => e.kind === "observertcScore" && e.reason)
+    .map((e) => Number(e.reason))
+    .filter((v) => v >= 0 && v <= 5);
+  const isTrace = (e: Event) =>
+    e.origin === "client" && e.kind.startsWith("rtcstats.");
+  const pcKey = (e: Event) => JSON.stringify([e.joinId, e.source]);
+  const traces = data.Events.filter(isTrace);
+  const pcs = new Map(traces.map((e) => [pcKey(e), e]));
+  const tracedJoins = new Set(traces.map((e) => e.joinId));
+  const current = pcs.get(pc);
+  const lane = data.Events.filter((e) =>
+    isTrace(e)
+      ? !current || pcKey(e) === pc
+      : e.origin === "client" &&
+        [
+          "network",
+          "appState",
+          "signalReconnecting",
+          "reconnecting",
+          "reconnected",
+          "disconnected",
+          "ice",
+        ].includes(e.kind) &&
+        (current ? e.joinId === current.joinId : tracedJoins.has(e.joinId)),
+  );
+  const events = (tab === 5 ? lane : tab === 4 ? diagnostics : data.Events)
+    .filter((e) =>
+      matches(
+        e.kind,
+        e.origin,
+        e.reason,
+        e.peer,
+        e.track,
+        e.joinId,
+        e.dir,
+        e.source,
+      ),
+    )
+    .reverse();
+  const rank = new Map<
+    string,
+    {
+      name: string;
+      source: string;
+      pub: string;
+      n: Set<string>;
+      Down: number;
+      RTX: number;
+      Up: number;
+      RTT: number;
+    }
+  >();
+  for (const x of edges) {
+    const k = tab === 1 ? x.Peer : x.Track;
+    const row = rank.get(k) ?? {
+      name: k,
+      source: x.Source,
+      pub: x.Publisher,
+      n: new Set<string>(),
+      Down: 0,
+      Up: 0,
+      RTX: 0,
+      RTT: 0,
+    };
+    if (x.Down) row.n.add(tab === 1 ? x.Track : x.Peer);
+    row.Down += x.Down;
+    row.Up += x.Up;
+    row.RTX += x.RTX;
+    row.RTT = Math.max(row.RTT, x.RTT);
+    rank.set(k, row);
+  }
+  const ranked = [...rank.values()].sort((a, b) => b[sort] - a[sort]);
+  const count =
+    tab >= 3 ? events.length : tab === 2 ? edges.length : ranked.length;
+  const last = Math.max(0, Math.ceil(count / 12) - 1),
+    pos = Math.min(page, last) * 12;
+  const total = ranked.reduce((v, x) => v + x.Down, 0);
+  const link = (s: string) => (
+    <button className="link" onClick={() => setFocus(s)}>
+      {s || "—"}
+    </button>
+  );
+  return (
+    <section className="panel lower">
+      <div className="row wrap">
+        <nav>
+          {[
+            "轨道排行",
+            "参与者",
+            "订阅明细",
+            "事件时间线",
+            "ObserveRTC",
+            "rtcStats",
+          ].map((s, i) => (
+            <button
+              key={s}
+              className={tab === i ? "on" : ""}
+              onClick={() => {
+                change(i);
+                selectPC("");
+                search("");
+                setPage(0);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </nav>
+        <div className="row wrap">
+          {focus && <button onClick={() => setFocus("")}>{focus} ×</button>}
+          <input
+            placeholder={
+              tab >= 3 ? "事件 / SID / joinId" : "搜索参与者、轨道或来源"
+            }
+            value={term}
+            onChange={(e) => {
+              search(e.target.value);
+              setPage(0);
+            }}
+          />
+          {tab < 3 && (
+            <select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as typeof sort);
+                setPage(0);
+              }}
+            >
+              {Object.entries({
+                Down: "下行优先",
+                Up: "上行优先",
+                RTX: "重传优先",
+                RTT: "延迟优先",
+              }).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
+      {tab === 5 && (
+        <div className="rtc-summary row wrap">
+          {pcs.size ? (
+            <>
+              <select
+                aria-label="WebRTC 连接"
+                style={{ maxWidth: "100%" }}
+                value={current ? pc : ""}
+                onChange={(e) => {
+                  selectPC(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">全部 {pcs.size} 个连接</option>
+                {[...pcs].map(([k, e]) => (
+                  <option key={k} value={k}>
+                    {e.peer} · {e.source} ·{" "}
+                    {{ up: "上行", down: "下行", both: "双向" }[e.dir || ""]} ·{" "}
+                    {e.joinId?.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+              <span>
+                {lane.filter(isTrace).length} 条调用与状态记录 ·{" "}
+                {
+                  lane.filter(
+                    (e) =>
+                      e.kind.endsWith("OnFailure") || e.reason === "failed",
+                  ).length
+                }{" "}
+                条失败记录 ·{" "}
+                {lane.filter((e) => e.kind === "rtcstats.restartIce").length} 次
+                ICE 重启
+              </span>
+            </>
+          ) : (
+            "当前窗口没有 rtcStats 记录。请在入会前启用连接追踪。"
+          )}
+        </div>
+      )}
+      {tab === 4 && (
+        <div className="rtc-summary">
+          {diagnostics.length ? (
+            <>
+              <strong>ObserveRTC</strong>　
+              {new Set(diagnostics.map((e) => e.peer)).size} 个参与者 ·{" "}
+              {diagnostics.filter((e) => e.kind === "observertcIssue").length}{" "}
+              次异常 ·{" "}
+              {
+                diagnostics.filter((e) => e.kind === "observertcResolved")
+                  .length
+              }{" "}
+              次恢复　
+              {scores.length > 0 && (
+                <>
+                  窗口最低参考分{" "}
+                  <strong>{Math.min(...scores).toFixed(1)} / 5</strong>
+                </>
+              )}
+            </>
+          ) : (
+            "此窗口没有 ObserveRTC 记录。请在客户端启用诊断插件。"
+          )}
+        </div>
+      )}
+      <div className="scroll">
+        {tab < 2 ? (
+          <table>
+            <thead>
+              <tr>
+                {[
+                  tab ? "参与者 SID" : "轨道 SID",
+                  ...(tab ? [] : ["来源", "发布者"]),
+                  tab ? "接收轨数" : "接收人数",
+                  "上行",
+                  "下行",
+                  "下行占比",
+                  "重传",
+                  "峰值 RTT",
+                ].map((s) => (
+                  <th key={s}>{s}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.slice(pos, pos + 12).map((e) => (
+                <tr key={e.name}>
+                  <td>
+                    {tab ? (
+                      link(e.name)
+                    ) : (
+                      <button
+                        className="link"
+                        onClick={() => {
+                          change(2);
+                          search(e.name);
+                          setPage(0);
+                        }}
+                      >
+                        {e.name}
+                      </button>
+                    )}
+                  </td>
+                  {!tab && (
+                    <>
+                      <td>{label[e.source] || e.source}</td>
+                      <td>{e.pub || "—"}</td>
+                    </>
+                  )}
+                  <td>{e.n.size}</td>
+                  <td>{size(e.Up)}</td>
+                  <td>
+                    <strong>{size(e.Down)}</strong>
+                  </td>
+                  <td>
+                    <i
+                      style={{
+                        width: Math.round((70 * e.Down) / (total || 1)),
+                      }}
+                    />
+                    {pct(e.Down, total)}
+                  </td>
+                  <td>{size(e.RTX)}</td>
+                  <td>{e.RTT || "—"} ms</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : tab === 2 ? (
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "参与者",
+                  "方向",
+                  "轨道",
+                  "发布者",
+                  "流量",
+                  "重传 / 填充",
+                  "丢包估计",
+                  "RTT / 抖动 ms",
+                  "NACK / PLI",
+                  "视频层字节 / 画面",
+                ].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {edges.slice(pos, pos + 12).map((e, i) => (
+                <tr key={i}>
+                  <td>{link(e.Peer)}</td>
+                  <td>{e.Dir === "up" ? "发布" : "接收"}</td>
+                  <td>{e.Track}</td>
+                  <td>{e.Publisher || "—"}</td>
+                  <td>{size(e.Down + e.Up)}</td>
+                  <td>
+                    {size(e.RTX)} / {size(e.Padding)}
+                  </td>
+                  <td>{pct(e.Lost, e.Lost + e.Packets)}</td>
+                  <td>
+                    {e.RTT} / {e.Jitter.toFixed(1)}
+                  </td>
+                  <td>
+                    {e.Nacks} / {e.PLI}
+                  </td>
+                  <td>
+                    {e.Layers
+                      ? JSON.stringify(e.Layers)
+                      : e.Width
+                        ? e.Width + "×" + e.Height + " · " + e.FPS + "fps"
+                        : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "时间 ↓",
+                  tab === 5 ? "连接" : tab === 4 ? "方向" : "来源",
+                  "事件",
+                  "参与者",
+                  "原因 / 轨道",
+                  tab === 5 ? "耗时" : "恢复耗时",
+                  "平台 / 版本",
+                  "入会 ID",
+                ].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {events.slice(pos, pos + 12).map((e, i) => (
+                <tr key={i}>
+                  <td>
+                    {time(e.at)}.{String(e.at % 1000).padStart(3, "0")}
+                  </td>
+                  <td>
+                    {tab === 5
+                      ? isTrace(e)
+                        ? e.source
+                        : "LiveKit"
+                      : tab === 4
+                        ? { up: "上行", down: "下行" }[e.dir || ""] || "客户端"
+                        : e.origin}
+                  </td>
+                  <td>
+                    <strong>
+                      {tab === 3 && isTrace(e) ? (
+                        <button
+                          className="link"
+                          onClick={() => {
+                            change(5);
+                            selectPC(pcKey(e));
+                            search("");
+                            setPage(0);
+                          }}
+                        >
+                          {e.kind} ↗
+                        </button>
+                      ) : tab === 5 && isTrace(e) ? (
+                        e.kind.slice(9)
+                      ) : tab === 4 ? (
+                        {
+                          observertcIssue: "异常",
+                          observertcResolved: "恢复",
+                          observertcScore: "参考分",
+                          observertcEvent: "链路事件",
+                        }[e.kind] || e.kind
+                      ) : (
+                        e.kind
+                      )}
+                    </strong>
+                  </td>
+                  <td>{link(e.peer || "")}</td>
+                  <td>
+                    {[e.reason, e.track].filter(Boolean).join(" · ") || "—"}
+                  </td>
+                  <td>{e.duration ? e.duration + " ms" : "—"}</td>
+                  <td>
+                    {e.platform} {e.version}
+                  </td>
+                  <td>{e.joinId}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {!count && <p className="empty">没有匹配记录</p>}
+      <footer>
+        共 {count} 条{" "}
+        <button disabled={pos === 0} onClick={() => setPage(pos / 12 - 1)}>
+          上一页
+        </button>{" "}
+        {pos / 12 + 1} / {last + 1}{" "}
+        <button
+          disabled={pos / 12 === last}
+          onClick={() => setPage(pos / 12 + 1)}
+        >
+          下一页
+        </button>
+      </footer>
+    </section>
+  );
+}
+function App() {
+  const [grafana, setGrafana] = useState(false);
+  useEffect(() => {
+    fetch("/healthz")
+      .then((r) => r.json())
+      .then((v) => {
+        setGrafana(v.grafana);
+        if (v.demo) preview(true);
+      })
+      .catch(() => {});
+  }, []);
+  const [source, setSource] = useState("");
+  const [rooms, setRooms] = useState<Room[]>([]),
+    [selected, select] = useState(""),
+    [data, setData] = useState<Report>(),
+    [filter, search] = useState(""),
+    [peer, focus] = useState("");
+  const [key, login] = useState(""),
+    [error, fail] = useState(""),
+    [quality, mode] = useState(false),
+    [demo, preview] = useState(location.hash === "#demo");
+  const [mins, range] = useState(15),
+    [end, pin] = useState(
+      () => new URLSearchParams(location.search).get("end") || "",
+    ),
+    [tick, refresh] = useState(0),
+    [updated, stamp] = useState(0),
+    [paused, pause] = useState(false);
+  useEffect(() => {
+    let off = false,
+      timer: number;
+    const controller = new AbortController();
+    const run = async () => {
+      const to = end ? new Date(end).getTime() : Date.now() + 1;
+      const get = async (room: string): Promise<Report> => {
+        const p = new URLSearchParams({
+          room,
+          peer,
+          origin: room ? source : "",
+          from: String(to - mins * 60000),
+          to: String(to),
+          demo: demo ? "1" : "0",
+        });
+        const res = await fetch("/api/report?" + p, {
+          signal: controller.signal,
+          headers: { Authorization: "Bearer " + key },
+        });
+        if (!res.ok)
+          throw Error(
+            res.status === 401
+              ? "请填写控制台密钥"
+              : "查询失败 · HTTP " + res.status,
+          );
+        return res.json();
+      };
+      try {
+        const list = await get("");
+        const room =
+          list.Rooms.find((x) => x.Room === selected) ?? list.Rooms[0];
+        const report = room ? await get(room.Room) : undefined;
+        if (!off) {
+          fail("");
+          setRooms(list.Rooms);
+          setData(report);
+          stamp(Date.now());
+          if (room && !selected) select(room.Room);
+        }
+      } catch (e) {
+        if (!off) fail((e as Error).message);
+      }
+      if (!off && !paused && !end) timer = window.setTimeout(run, 15000);
+    };
+    run();
+    return () => {
+      off = true;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [demo, key, selected, peer, mins, end, tick, paused, source]);
+  const room = data?.Rooms[0];
+  const visible = useMemo(
+    () =>
+      rooms.filter((r) =>
+        (r.Name + r.Room + r.Node).toLowerCase().includes(filter.toLowerCase()),
+      ),
+    [filter, rooms],
+  );
+  const swap = () => {
+    history.replaceState(null, "", demo ? "/" : "/#demo");
+    preview(!demo);
+    select("");
+    setSource("");
+    focus("");
+    pin("");
+    setData(undefined);
+    setRooms([]);
+    stamp(0);
+  };
+  return (
+    <main>
+      <aside>
+        <div className="brand">
+          <svg width="34" height="34" viewBox="0 0 34 34">
+            <rect width="34" height="34" rx="10" fill="#7069fa" />
+            <path
+              d="M6 17h4l3-8 5 16 3-11 2 3h5"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Observer
+        </div>
+        <div className="sideHead">
+          会议列表 <b>{rooms.length}</b>
+        </div>
+        <input
+          placeholder="搜索房间或节点"
+          value={filter}
+          onChange={(e) => search(e.target.value)}
+        />
+        <div className="rooms">
+          {visible.map((r) => (
+            <button
+              className={r.Room === room?.Room ? "active" : ""}
+              key={r.Room}
+              onClick={() => {
+                select(r.Room);
+                focus("");
+              }}
+            >
+              <strong>{r.Name || r.Room}</strong>
+              <small>
+                {r.Peers} 人次 · {size(r.Down)} 下行
+              </small>
+            </button>
+          ))}
+        </div>
+        {grafana && (
+          <a
+            style={{ color: "#b4c1ea", textDecoration: "none", paddingLeft: 6 }}
+            href="/grafana/d/lk-observer/overview"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Grafana 节点监控 ↗
+          </a>
+        )}
+        <button className="toggle" onClick={swap}>
+          {demo ? "← 返回真实数据" : "查看演示数据 →"}
+        </button>
+        <small>LiveKit Media Observer · 1.0</small>
+      </aside>
+      <article>
+        <header className="row wrap">
+          <div className="row">
+            <strong>会议观测</strong>
+            <span className={demo ? "badge demo" : "badge"}>
+              {demo ? "模拟数据" : paused || end ? "历史窗口" : "自动刷新"}
+            </span>
+            <small>{updated ? time(updated) : "正在查询"}</small>
+          </div>
+          <div className="row wrap">
+            <input
+              aria-label="结束时间"
+              type="datetime-local"
+              value={end}
+              onChange={(e) => pin(e.target.value)}
+            />
+            {end && <button onClick={() => pin("")}>回到现在</button>}
+            <select value={mins} onChange={(e) => range(+e.target.value)}>
+              {[5, 15, 30, 60, 360, 1440].map((x) => (
+                <option key={x} value={x}>
+                  近 {x < 60 ? x + " 分钟" : x / 60 + " 小时"}
+                </option>
+              ))}
+            </select>
+            <button onClick={() => pause(!paused)}>
+              {paused ? "继续" : "暂停"}
+            </button>
+            <button onClick={() => refresh(tick + 1)}>刷新</button>
+          </div>
+        </header>
+        {error && (
+          <div className="notice">
+            {error}{" "}
+            {error.includes("密钥") && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  login(String(new FormData(e.currentTarget).get("key")));
+                }}
+              >
+                <input type="password" name="key" />
+                <button>登录</button>
+              </form>
+            )}
+          </div>
+        )}
+        {room && data ? (
+          <>
+            <div className="row wrap title">
+              <div>
+                <h1>{room.Name || room.Room}</h1>
+                <small>
+                  {room.Room}　 /　 {room.Node || "未关联节点"}　 /　{" "}
+                  {origins[room.Origin]}　 /　 {time(data.From)} –{" "}
+                  {time(data.To)}
+                </small>
+              </div>
+              <div className="row">
+                <select
+                  aria-label="统计来源"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                >
+                  <option value="">自动 · 优先 SFU</option>
+                  <option value="sfu">仅 SFU</option>
+                  <option value="client">仅客户端</option>
+                </select>
+                <button className="primary" onClick={() => download(data)}>
+                  ↓ 导出诊断报告
+                </button>
+              </div>
+            </div>
+            {data.Partial && (
+              <div className="notice">
+                记录超出查询或留存上限，请缩短时间窗口。当前结果不完整。
+              </div>
+            )}
+            <div className="kpis">
+              {[
+                [
+                  "参与者会话",
+                  room.Peers,
+                  "客户端上报 " + room.Clients + " 个 SID",
+                ],
+                [
+                  "累计下行",
+                  size(room.Down),
+                  "重传占比 " + pct(room.RTX, room.Down),
+                ],
+                [
+                  "累计上行",
+                  size(room.Up),
+                  "统计样本 " + room.Samples.toLocaleString(),
+                ],
+                [
+                  "重连记录",
+                  room.Reconnects,
+                  "峰值 RTT " + (room.RTT || "—") + " ms",
+                ],
+              ].map(([t, v, n], i) => (
+                <section key={t} className="panel metric">
+                  <span>{t}</span>
+                  <b>{v}</b>
+                  <small>{n}</small>
+                  <em>{["◎", "↓", "↑", "↻"][i]}</em>
+                </section>
+              ))}
+            </div>
+            <div className="charts">
+              <section className="panel">
+                <div className="row wrap">
+                  <h3>会议趋势</h3>
+                  <div className="switch">
+                    <button
+                      className={!quality ? "chosen" : ""}
+                      onClick={() => mode(false)}
+                    >
+                      流量
+                    </button>
+                    <button
+                      className={quality ? "chosen" : ""}
+                      onClick={() => mode(true)}
+                    >
+                      质量
+                    </button>
+                  </div>
+                </div>
+                {peer && (
+                  <button onClick={() => focus("")}>筛选参与者 {peer} ×</button>
+                )}
+                <Trend
+                  points={data.Points}
+                  step={data.Step}
+                  quality={quality}
+                />
+                <small>按 {data.Step / 1000} 秒分桶 · 采样缺失不计入总量</small>
+              </section>
+              <section className="panel">
+                <div className="row">
+                  <h3>诊断线索</h3>
+                  <span className="count">{data.Alerts.length}</span>
+                </div>
+                <div className="alerts">
+                  {data.Alerts.map((e, i) => (
+                    <button
+                      key={i}
+                      onClick={() => focus(e.Peer)}
+                      className={e.Level}
+                    >
+                      <strong>{e.Title}</strong>
+                      <small>
+                        {time(e.At)}　{e.Peer}
+                      </small>
+                      <p>{e.Evidence}</p>
+                    </button>
+                  ))}
+                  {!data.Alerts.length && (
+                    <p className="empty">当前窗口没有规则命中</p>
+                  )}
+                </div>
+              </section>
+            </div>
+            <Table key={room.Room} data={data} focus={peer} setFocus={focus} />
+          </>
+        ) : updated && !error ? (
+          <section className="panel start">
+            <div className="pulse">⌁</div>
+            <h2>当前时间窗口没有会议</h2>
+            <p>可切换时间范围，或将采集端接入当前服务。</p>
+            <code>{location.origin}/api/ingest</code>
+            <p>LiveKit Webhook 入口为 /api/webhook</p>
+            <button className="primary" onClick={swap}>
+              {demo ? "返回真实数据" : "打开 300 人会议演示 →"}
+            </button>
+          </section>
+        ) : null}
+      </article>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

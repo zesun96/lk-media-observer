@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: LiveKit Prometheus
+    type: prometheus
+    uid: lkprom
+    url: ${PROMETHEUS_URL}
+    access: proxy
+    isDefault: true
+    editable: false
