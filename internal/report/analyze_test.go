@@ -54,7 +54,7 @@ func TestJournalAndAnalytics(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := data.Rooms[0]
-	if g.Down != 31 || g.Up != 20 || g.Samples != 3 || g.Reconnects != 1 || g.Clients != 2 || g.RTT != 446 || len(data.Events) != 3 || len(data.Edges) != 1 || data.Edges[0].Publisher != "owner" || data.Points[0].Down != 15 {
+	if g.Down != 31 || g.Up != 20 || g.Samples != 3 || g.Reconnects != 1 || g.Clients != 2 || g.ClientJoins != 1 || g.Sessions != 3 || g.Peers != 4 || g.RTT != 446 || len(data.Events) != 3 || len(data.Edges) != 1 || data.Edges[0].Publisher != "owner" || data.Points[0].Down != 15 {
 		t.Fatalf("%+v %+v", g, data)
 	}
 	q.Origin = "client"

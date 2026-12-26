@@ -40,7 +40,7 @@ Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and 
 
 ## Connect clients
 
-For incident capture and replay, see [Network incidents](replay.md).
+See [Network incidents](replay.md) for capture and replay. For the dedicated LAN test service, use the [QA adapter](qa.md).
 
 Build the client with `npm run sdk` and run `npm pack ./sdk --pack-destination bin` after creating the binary directory. Install the resulting archive in the application alongside `livekit-client`.
 
@@ -102,7 +102,11 @@ The persistent queue defaults to 8,192 records per watcher and expires entries a
 
 Cleared storage, interrupted writes, capacity limits and prolonged disconnection can leave gaps. Cross-check missing intervals against SFU data, webhooks and logs.
 
+The collector's `/metrics` reports accepted rows, rejected requests, storage errors and warnings. The `observer_pending_rows` gauge counts validated rows in outstanding database inserts, including all sessions on that collector. Device queues and upstream buffers are measured separately.
+
 ## Read a report
+
+Room summaries keep raw participant SIDs (`Peers`), client-observed SIDs (`Clients`) and unique client join IDs (`ClientJoins`). `Sessions` counts unique client joins plus SIDs that cannot be associated with a join. A full reconnect may change the SID without starting a new join. The QA operator can deep-link to a room with `room`, `from` and `until` in Unix milliseconds.
 
 Query `GET /api/report?room=RM_x&peer=PA_y&from=...&to=...&origin=client` with the admin bearer token when configured. Times are Unix milliseconds. The start is inclusive and the end exclusive. The default window is 15 minutes and the maximum is 24 hours.
 

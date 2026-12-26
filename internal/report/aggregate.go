@@ -34,6 +34,7 @@ type summary struct {
 	Room, Name, Node, Origin   string
 	First, Last                int64
 	Peers, Clients, Reconnects int
+	Sessions, ClientJoins      int
 	totals
 }
 
@@ -41,6 +42,7 @@ type group struct {
 	summary
 	client         totals
 	peers, clients map[string]bool
+	joins, linked  map[string]bool
 	reconnects     map[string]int64
 	resumes        int
 }

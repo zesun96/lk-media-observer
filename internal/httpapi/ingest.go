@@ -56,7 +56,13 @@ func (a *server) save(w http.ResponseWriter, r *http.Request, rows []telemetry.R
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	if err := a.db.Insert(ctx, rows); err != nil {
+	// Count only validated rows in an outstanding store call. A client may
+	// still have unsent records outside this process.
+	count := int64(len(rows))
+	a.pendingRows.Add(count)
+	err := a.db.Insert(ctx, rows)
+	a.pendingRows.Add(-count)
+	if err != nil {
 		a.failures.Add(1)
 		log.Printf("storage write: %v", err)
 		http.Error(w, "storage unavailable", 503)

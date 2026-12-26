@@ -35,6 +35,7 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 			g = &group{
 				summary: summary{Room: e.Room, First: e.At},
 				peers:   map[string]bool{}, clients: map[string]bool{},
+				joins: map[string]bool{}, linked: map[string]bool{},
 				reconnects: map[string]int64{},
 			}
 			groups[e.Room] = g
@@ -54,6 +55,10 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 			g.peers[e.Peer] = true
 			if e.Origin == "client" {
 				g.clients[e.Peer] = true
+				if e.JoinID != "" {
+					g.joins[e.JoinID] = true
+					g.linked[e.Peer] = true
+				}
 			}
 		}
 		if q.Room != "" && e.Track != "" && e.Publisher != "" {
@@ -68,7 +73,11 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 			}
 			if e.Kind == "reconnecting" || e.Kind == "signalReconnecting" {
 				// A single recovery can escalate from signaling to media.
-				key := e.JoinID + "/" + e.Peer + "/" + e.Reason
+				scope := "sid/" + e.Peer
+				if e.JoinID != "" {
+					scope = "join/" + e.JoinID
+				}
+				key := scope + "/" + e.Reason
 				if e.Reason == "" {
 					key = e.ID
 				}
@@ -101,6 +110,10 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 	for _, g := range groups {
 		g.Peers = len(g.peers)
 		g.Clients = len(g.clients)
+		// A full reconnect may change the participant SID within one client join.
+		// Keep unlinked SIDs distinct and preserve the raw counts for inspection.
+		g.ClientJoins = len(g.joins)
+		g.Sessions = g.ClientJoins + g.Peers - len(g.linked)
 		g.Reconnects = len(g.reconnects)
 		if g.Reconnects == 0 {
 			g.Reconnects = g.resumes

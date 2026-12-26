@@ -9,6 +9,8 @@ type Room = Totals & {
   Node: string;
   Peers: number;
   Clients: number;
+  Sessions?: number;
+  ClientJoins?: number;
   First: number;
   Last: number;
   Origin: string;
@@ -529,7 +531,24 @@ function Table({
     </section>
   );
 }
+function dateInput(timestamp: number) {
+  const date = new Date(timestamp);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, -1);
+}
 function App() {
+  const initial = useMemo(() => new URLSearchParams(location.search), []);
+  const [windowStart, setWindowStart] = useState(() => {
+    const from = Number(initial.get("from")),
+      to = Number(initial.get("until"));
+    return from > 0 &&
+      from < to &&
+      to - from <= 86400000 &&
+      to < 8640000000000000
+      ? from
+      : 0;
+  });
   const [lab, setLab] = useState(false);
   const [anchor, setAnchor] = useState("");
   const [captureSpan, setCaptureSpan] = useState(90);
@@ -547,7 +566,7 @@ function App() {
   }, []);
   const [source, setSource] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]),
-    [selected, select] = useState(""),
+    [selected, select] = useState(() => initial.get("room") || ""),
     [data, setData] = useState<Report>(),
     [filter, search] = useState(""),
     [peer, focus] = useState("");
@@ -556,8 +575,10 @@ function App() {
     [quality, mode] = useState(false),
     [demo, preview] = useState(location.hash === "#demo");
   const [mins, range] = useState(15),
-    [end, pin] = useState(
-      () => new URLSearchParams(location.search).get("end") || "",
+    [end, pin] = useState(() =>
+      windowStart
+        ? dateInput(Number(initial.get("until")))
+        : initial.get("end") || "",
     ),
     [tick, refresh] = useState(0),
     [updated, stamp] = useState(0),
@@ -573,13 +594,13 @@ function App() {
           room,
           peer,
           origin: room ? source : "",
-          from: String(to - mins * 60000),
+          from: String(windowStart || to - mins * 60000),
           to: String(to),
           demo: demo ? "1" : "0",
         });
         const res = await fetch("/api/report?" + p, {
           signal: controller.signal,
-          headers: { Authorization: "Bearer " + key },
+          headers: key ? { Authorization: "Bearer " + key } : {},
         });
         if (!res.ok)
           throw Error(
@@ -612,7 +633,7 @@ function App() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [demo, key, selected, peer, mins, end, tick, paused, source]);
+  }, [demo, key, selected, peer, mins, end, tick, paused, source, windowStart]);
   const room = data?.Rooms[0];
   useEffect(() => setAnchor(""), [peer, room?.Room]);
   const incidents =
@@ -651,7 +672,7 @@ function App() {
         demo: demo ? "1" : "0",
       });
       const response = await fetch("/api/replay?" + query, {
-        headers: { Authorization: "Bearer " + key },
+        headers: key ? { Authorization: "Bearer " + key } : {},
       });
       if (!response.ok)
         throw Error(
@@ -733,7 +754,7 @@ function App() {
             >
               <strong>{r.Name || r.Room}</strong>
               <small>
-                {r.Peers} 人次 · {size(r.Down)} 下行
+                {r.Sessions ?? r.Peers} 次入会 · {size(r.Down)} 下行
               </small>
             </button>
           ))}
@@ -771,11 +792,37 @@ function App() {
             <input
               aria-label="结束时间"
               type="datetime-local"
+              step="0.001"
               value={end}
-              onChange={(e) => pin(e.target.value)}
+              onChange={(e) => {
+                setWindowStart(0);
+                pin(e.target.value);
+              }}
             />
-            {end && <button onClick={() => pin("")}>回到现在</button>}
-            <select value={mins} onChange={(e) => range(+e.target.value)}>
+            {end && (
+              <button
+                onClick={() => {
+                  setWindowStart(0);
+                  pin("");
+                }}
+              >
+                回到现在
+              </button>
+            )}
+            <select
+              value={windowStart ? 0 : mins}
+              onChange={(e) => {
+                setWindowStart(0);
+                range(+e.target.value);
+              }}
+            >
+              {windowStart > 0 && (
+                <option value={0}>
+                  测试窗口 ·{" "}
+                  {Math.round((new Date(end).getTime() - windowStart) / 1000)}{" "}
+                  秒
+                </option>
+              )}
               {[5, 15, 30, 60, 360, 1440].map((x) => (
                 <option key={x} value={x}>
                   近 {x < 60 ? x + " 分钟" : x / 60 + " 小时"}
@@ -882,9 +929,12 @@ function App() {
             <div className="kpis">
               {[
                 [
-                  "参与者会话",
-                  room.Peers,
-                  "客户端上报 " + room.Clients + " 个 SID",
+                  "入会会话",
+                  room.Sessions ?? room.Peers,
+                  room.Peers +
+                    " 个 SID · 客户端 " +
+                    (room.ClientJoins ?? room.Clients) +
+                    " 次入会",
                 ],
                 [
                   "累计下行",

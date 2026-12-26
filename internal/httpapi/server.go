@@ -19,6 +19,7 @@ type server struct {
 	cfg                                  config.Config
 	db                                   store.Store
 	accepted, rejected, failures, alerts atomic.Uint64
+	pendingRows                          atomic.Int64
 	busy                                 chan struct{}
 	preview                              sync.Mutex
 	example                              store.Store
@@ -59,6 +60,7 @@ func (a *server) handler() http.Handler {
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		fmt.Fprintf(w, "observer_rows_total %d\nobserver_rejected_total %d\nobserver_storage_errors_total %d\nobserver_warning_samples_total %d\n", a.accepted.Load(), a.rejected.Load(), a.failures.Load(), a.alerts.Load())
+		fmt.Fprintf(w, "observer_pending_rows %d\n", a.pendingRows.Load())
 	})
 	mux.HandleFunc("GET /api/report", a.report)
 	mux.HandleFunc("GET /api/replay", a.report)

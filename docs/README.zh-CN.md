@@ -14,4 +14,4 @@ go run ./cmd/observer -demo
 
 打开[本地控制台](http://127.0.0.1:8790/)查看模拟的 300 人会议。
 
-[部署与接入指南](guide.zh-CN.md) · [现场采集与网络重测](replay.zh-CN.md) · [多房间验收](capacity.zh-CN.md) · [选型与排查手册](RESEARCH.zh-CN.md) · [English](../README.md)
+[部署与接入指南](guide.zh-CN.md) · [测试端接入](qa.zh-CN.md) · [现场采集与网络重测](replay.zh-CN.md) · [多房间验收](capacity.zh-CN.md) · [选型与排查手册](RESEARCH.zh-CN.md) · [English](../README.md)

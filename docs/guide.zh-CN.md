@@ -41,6 +41,8 @@ go run ./cmd/observer -demo
 
 ## 本次部署
 
+测试人员请使用独立的 [QA 测试入口](https://192.168.3.147:9443/)。[管理台](https://192.168.3.147:9443/admin)和 [QA 会议观测](https://192.168.3.147:9443/observer/) 仅向授权工作站和管理员开放。需要把应用接进这套测试环境时，见 [Web 与 RN 测试端](qa.zh-CN.md)。以下为原有观测服务的配置。
+
 - [Windows 局域网入口](http://192.168.3.147:8790/) · [模拟 300 人会议](http://192.168.3.147:8790/#demo) · [浏览器实测回看](http://192.168.3.147:8790/?end=2026-12-26T21:16) · [CLI 实测回看](http://192.168.3.147:8790/?end=2026-12-26T20:57) · [Grafana](http://192.168.3.147:8790/grafana/d/lk-observer/livekit-observer)
 - Linux 用户目录为 `~/lk-media-observer`。控制台 HTTP 绑定 192.168.3.147:8790，Go 按连接来源 IP 192.168.3.126 和 Host 精确放行，无须在 Windows 输入密钥。适用于当前可信局域网，IP 放行不具备用户身份认证能力，不应暴露公网。DHCP 地址变化时修改 state/observer.env 和 state/grafana.env 并重启相应服务。其他机器的浏览器、移动设备和 SFU 目前无法直接使用这个入口。
 - 仅监听回环的端口为采集器 18790、ClickHouse 18123/19000、Prometheus 19090、Grafana 13000。Grafana 由控制台反向代理，只提供匿名 Viewer 权限。密钥在 Linux 的 `state/keys.env`，不要打印、提交或下发给客户端。通过 SSH 接入该目录的服务器进程可以读取上报密钥。需要接入其他设备时，另配 HTTPS 网关，仅对客户端转发带令牌的 POST /api/ingest，使用独立的服务端可信通道签发令牌。
@@ -74,7 +76,7 @@ bin/livekit-observed --config /path/to/livekit.yaml
 
 ## Web 和 React Native
 
-安装本仓库的 `bin/lk-media-observer-client-1.3.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
+安装本仓库的 `bin/lk-media-observer-client-1.4.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
 
 ```ts
 import { observeRoom, replayPending } from '@lk-media-observer/client'
@@ -120,7 +122,7 @@ async function leaveRoom() {
 
 业务后端必须先校验当前用户对 room、peer、joinId 的所有权，再以 `Authorization: Bearer <OBSERVER_INGEST_KEY>` 向采集器 POST /api/token，JSON 请求如 `{"room":"RM_x","peer":"PA_y","joinId":"random-join-id"}`。只把返回的 token 和 expires 给客户端。令牌有效 2 小时，SDK 每小时或 SID 变化时刷新。客户端上报限定为该参与者的 client 来源。跨域直连需在采集器设置 OBSERVER_ORIGIN 等于具体页面来源。RN 的 fetch 需使用绝对地址及应用自身认证。
 
-- 按轨轮询，默认每 5 秒最多 16 条，不含原始 SDP、IP、音视频内容。计数器回退重新建立基线。首连尚未获得房间和参与者 SID 时的失败需由应用单独记录。
+- 按轨轮询，默认每 5 秒最多 16 条，不含原始 SDP、IP、音视频内容。计数器回退重新建立基线。业务接入中，首连尚未获得房间和参与者 SID 时的失败需由应用单独记录。专用 [QA 适配器](qa.zh-CN.md)也会按测试批次记录签发票据后的入会尝试。
 - C++ 使用 sdk/cpp/observer.hpp 和 nlohmann/json，将 RTCStatsSnapshot 转成上报数组。每次主动入会创建一个 Observer。Sample 返回 JSON 数组，Event 返回单个对象，调用方在自己的 HTTP 工作线程批量 POST /api/ingest 并附上 scoped token。切换 SID 调用 SetPeer。示例见 tests/cpp.cpp。
 - 受信服务端可直接以 OBSERVER_INGEST_KEY POST /api/ingest。每批 1–1000 条、最大 2 MiB。数据结构见 [telemetry.Row](../internal/telemetry/row.go)。时间、RTT、抖动和持续时长均为毫秒。一个样本只表示一个方向在一个区间的字节增量，主流、重传、填充分开计数。不要将层明细再次累加。
 
@@ -132,6 +134,8 @@ async function leaveRoom() {
 - 补传沿用原始 ID 和发生时间。查历史窗口时按问题发生时间定位。多标签页或确认丢失可能重发，ClickHouse 报表按键去重。Prometheus 接收计数按成功接收次数累加，可能包含重试。登录后 `replayPending` 只尝试一次，在尚未参会时可于网络恢复后再次调用。登录和入会紧邻时可只用 observeRoom 自动重放。
 - RN 使用 `import { asyncStorageQueue } from '@lk-media-observer/client'`，设置 `offline: {namespace: stableOpaqueAccountId, store: asyncStorageQueue(AsyncStorage)}`。适配器要求 getAllKeys、multiGet、multiSet、multiRemove 接口。前后台切换调用 `watcher.context('appState', state)`，网络变化调用 `watcher.context('network', type)`，避免传入地址或设备名。用 NetInfo 恢复通知触发 `void watcher.flush()`，切后台时尽早调用 `void watcher.persist()`。已验证接口模拟，未在 RN 真机上验证。RN 可先省略两个 Web 诊断插件及其 import。
 - `watcher.status()` 返回当前待发 pending、丢弃 dropped、存储错误 storageErrors、连续失败 failures、下次计划重试时间 retryAt。计数只反映当前实例。存储不可用时回退内存。入库前突然杀进程、站点数据被清除、超容量、一直无法授权或再未联网都可能缺样。缺样不能解释为零流量，需同时核对 SFU、Webhook 和服务端日志。
+
+采集器 `/metrics` 的 `observer_pending_rows` 为已经通过校验、正在等待数据库写入完成的记录行数，覆盖这个采集器接收的全部会议。它不包含源设备或上游还没发出的缓冲。结合 `observer_rows_total` 和 `observer_storage_errors_total` 的增量排查写入积压。
 
 ## rtcStats 连接回看
 
@@ -153,6 +157,8 @@ SDK 从 1.1.0 版本开始支持可选的 [ObserveRTC Client Monitor](https://gi
 - 事件类型为 observertcScore、observertcIssue、observertcResolved、observertcEvent。异常进入诊断线索和 Prometheus 告警计数。这些事件不参与流量求和。仅统计能从 WebRTC 报告中观察到的现象，初次连通之前的握手失败仍需配合应用日志。
 
 ## 查询和诊断
+
+房间列表中的 `Sessions` 是窗口内关联入会 ID 后的会话数。`Peers` 保留原始参与者 SID 数，`Clients` 是有客户端上报的 SID 数，`ClientJoins` 是该房间上报过的不同 `joinId` 数。没有绑定入会 ID 的 SID 各计一次。自动重连可能更换 SID，用同一 `joinId` 关联，避免把重连误算成多人。结果只代表窗口内观测到的数据，缺样时按 SID 保守计数。
 
 `GET /api/report?room=RM_x&peer=PA_y&from=...&to=...&origin=client`。时间为 Unix 毫秒，左闭右开。省略 room 获取房间列表。省略 origin 优先选择 SFU，缺失时使用客户端样本。除可信 IP 模式外，如已配置 OBSERVER_ADMIN_KEY，查询需携带对应的 Bearer 令牌。
 

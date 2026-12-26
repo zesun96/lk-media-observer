@@ -4,6 +4,8 @@
 
 观测台负责保存客户侧与 SFU 证据，配套的 `lk-network-lab` 根据现场生成可编辑的网络条件。点击「开始实验」之后，实验室会创建单独的测试会议，使用合成视频测量重连、画面中断和重传。
 
+[QA 入口](qa.zh-CN.md)还支持把单人现场施加到已经验证的测试席位。管理员可在「操作记录」查看实际施加时间、阻断和丢失数，到期后向其他授权会话重放同一条件。批量入会和内核拓扑使用配套工程 `lk-network-lab` 的管理台。
+
 ## 先用已有数据
 
 1. 在[观测台](http://192.168.3.147:8790/)按问题发生时间查询会议，点选参与者 SID。断网补传保留原始发生时间，晚到的记录需要在原窗口回看。
@@ -15,7 +17,7 @@
 
 ## 开启可选的故障前后采样
 
-按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.3.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
+按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.4.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
 
 ```ts
 const watcher = observeRoom(room, {

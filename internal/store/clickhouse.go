@@ -92,7 +92,7 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 		toJSONString(sumMap(JSONExtract(layers,'Map(String,UInt64)'))) AS layers`
 		edgeGroup = ",track"
 	}
-	stat := "SELECT " + measures + ",peer,max(name) AS name,max(node) AS node,min(at) AS firstAt,max(at) AS lastAt" + edgeCols + where + " AND kind='sample' GROUP BY room,origin,dir,peer" + edgeGroup
+	stat := "SELECT " + measures + ",peer,joinId,max(name) AS name,max(node) AS node,min(at) AS firstAt,max(at) AS lastAt" + edgeCols + where + " AND kind='sample' GROUP BY room,origin,dir,peer,joinId" + edgeGroup
 	buckets := "SELECT " + measures + ",intDiv(at,{step:Int64})*{step:Int64} AS lastAt" + where + " AND kind='sample'"
 	if q.Focus != "" {
 		buckets += " AND peer={focus:String}"

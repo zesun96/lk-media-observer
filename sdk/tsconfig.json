@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "outDir": "dist", "declaration": true },
-  "include": ["index.ts", "observertc.ts", "rtcstats.ts"]
+  "include": ["index.ts", "qa.ts", "observertc.ts", "rtcstats.ts"]
 }

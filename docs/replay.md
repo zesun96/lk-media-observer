@@ -4,9 +4,11 @@
 
 The collector exports a selected participant's measurements as `lk-trace-v1`. The companion `lk-network-lab` application fits an editable network scenario to the capture and starts a fresh, isolated LiveKit room when you request a test.
 
+The [QA service](qa.md) can apply the same capture to a verified live tester, hold it for a bounded time and repeat the compiled condition on another authorized session. For batch traffic and Linux topology runs, use the operator console of the companion project.
+
 ## Optional client recorder
 
-Install the [client package](guide.md#connect-clients) at version 1.3.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
+Install the [client package](guide.md#connect-clients) at version 1.4.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
 
 ```ts
 const watcher = observeRoom(room, {
