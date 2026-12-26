@@ -88,6 +88,7 @@ const jwt = (id) =>
             joinId: joins[i],
             token: window.mint,
             intervalMs: 1100,
+            recorder: { intervalMs: 500 },
             onError: (e) => {
               if (e.message !== "simulated missing ACK") errors.push(e.message);
             },
@@ -110,6 +111,8 @@ const jwt = (id) =>
         });
         await new Promise((r) => setTimeout(r, 7200));
         const room = await sub.getSid();
+        const peer = sub.localParticipant.sid;
+        watchers.forEach((w) => w.capture());
         clearInterval(timer);
         await Promise.all([pub.disconnect(), sub.disconnect()]);
         await watchers[0].stop();
@@ -117,6 +120,7 @@ const jwt = (id) =>
         await watchers[1].persist();
         return {
           room,
+          peer,
           errors,
           first,
           joins,
@@ -181,6 +185,41 @@ const jwt = (id) =>
     const data = await (
       await fetch(api + "/api/report?origin=client&room=" + result.room)
     ).json();
+    assert.ok(data.Events.every((e) => e.kind !== "networkTrace"));
+    const to = Date.now() + 500;
+    const path = new URLSearchParams({
+      room: result.room,
+      peer: result.peer,
+      from: String(to - 60000),
+      to: String(to),
+    });
+    const response = await fetch(api + "/api/replay?" + path);
+    assert.equal(response.status, 200);
+    const trace = await response.json();
+    assert.equal(trace.format, "lk-trace-v1");
+    const details = trace.rows.filter((e) => e.kind === "networkTrace");
+    assert.ok(
+      details.length >= 3 && details.every((e) => e.dir === "down" && e.detail),
+    );
+    assert.ok(details.some((e) => e.packets > 0 && e.duration > 0));
+    for (const term of [
+      result.peer,
+      result.room,
+      ...result.joins,
+      "candidate:",
+      "Bearer ",
+    ])
+      assert.ok(!JSON.stringify(trace).includes(term));
+    if (process.env.OBSERVER_TEST_TRACE)
+      require("node:fs").writeFileSync(
+        process.env.OBSERVER_TEST_TRACE,
+        JSON.stringify(trace),
+      );
+    console.log(
+      "Observer network capture",
+      details.length,
+      "receiver samples, no identifiers",
+    );
     const r = data.Rooms[0];
     console.log(
       "browser",

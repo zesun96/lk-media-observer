@@ -120,7 +120,21 @@ func (j *journal) Insert(_ context.Context, rows []telemetry.Row) error {
 func (j *journal) Scan(ctx context.Context, q Query, fn func(Record)) (bool, error) {
 	j.mu.RLock()
 	defer j.mu.RUnlock()
+	joins := map[string]bool{}
+	if q.Replay {
+		for _, e := range j.rows {
+			if e.At >= q.From && e.At < q.To && e.Room == q.Room && e.Peer == q.Focus && e.Origin == "client" && e.JoinID != "" {
+				joins[e.JoinID] = true
+			}
+		}
+	}
 	for _, e := range j.rows {
+		if q.Replay && e.Peer != q.Focus && !(e.Origin == "client" && joins[e.JoinID]) {
+			continue
+		}
+		if !q.Replay && e.Kind == "networkTrace" {
+			continue
+		}
 		if e.At >= q.From && e.At < q.To && (q.Room == "" || q.Room == e.Room) {
 			fn(Record{Row: e})
 		}

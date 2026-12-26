@@ -14,4 +14,4 @@ go run ./cmd/observer -demo
 
 Open [the local console](http://127.0.0.1:8790/) to explore a simulated 300-person meeting.
 
-[Setup and integration](docs/guide.md) · [Simplified Chinese](docs/README.zh-CN.md)
+[Setup and integration](docs/guide.md) · [Network replay](docs/replay.md) · [Simplified Chinese](docs/README.zh-CN.md)

@@ -14,6 +14,7 @@ type Config struct {
 	AdminKey, IngestKey, Origin                       string
 	WebDir                                            string
 	Grafana                                           *url.URL
+	Lab                                               *url.URL
 	LiveKitKey, LiveKitSecret                         string
 	Demo                                              bool
 	JournalFile                                       string
@@ -68,6 +69,13 @@ func Load(args []string) (Config, error) {
 			return Config{}, errors.New("Grafana must be local")
 		}
 		cfg.Grafana = u
+	}
+	if target := os.Getenv("OBSERVER_LAB"); target != "" && cfg.TrustedIP != "" {
+		u, err := url.Parse(target)
+		if err != nil || u.Scheme != "http" || !net.ParseIP(u.Hostname()).IsLoopback() || u.User != nil || u.Path != "" {
+			return Config{}, errors.New("expected local lab HTTP origin")
+		}
+		cfg.Lab = u
 	}
 	return cfg, nil
 }

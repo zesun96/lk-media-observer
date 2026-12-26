@@ -103,7 +103,10 @@ export function asyncStorageQueue(storage: {
 const ttl = 7 * 86400000;
 const scopeKey = ({ room, peer, joinId }: Scope) =>
   JSON.stringify([room, peer, joinId]);
-export function outbox(opts: DeliveryOptions) {
+export function outbox(
+  opts: DeliveryOptions,
+  onClock?: (server: number, start: number, end: number) => void,
+) {
   const url = opts.endpoint.replace(/\/$/, "") + "/api/ingest";
   const offline = opts.offline;
   if (offline && !offline.namespace.trim())
@@ -139,12 +142,14 @@ export function outbox(opts: DeliveryOptions) {
       );
     if (queue.length <= capacity) return;
     const excess = queue.length - capacity;
-    const samples = queue.filter((x) => x.kind === "sample");
+    const samples = queue.filter(
+      (x) => x.kind === "sample" || x.kind === "networkTrace",
+    );
     const victims = samples.slice(0, excess);
     if (victims.length < excess)
       victims.push(
         ...queue
-          .filter((x) => x.kind !== "sample")
+          .filter((x) => x.kind !== "sample" && x.kind !== "networkTrace")
           .slice(0, excess - victims.length),
       );
     forget(victims, true);
@@ -218,6 +223,7 @@ export function outbox(opts: DeliveryOptions) {
     const ac = new AbortController(),
       timer = setTimeout(() => ac.abort(), 8000);
     let res: Response;
+    const started = Date.now();
     try {
       res = await fetch(url, {
         method: "POST",
@@ -260,6 +266,7 @@ export function outbox(opts: DeliveryOptions) {
     }
     if (res.status !== 204)
       throw Error("Observer expected ingest ACK, HTTP " + res.status);
+    onClock?.(Number(res.headers.get("X-Observer-Time")), started, Date.now());
     forget(batch);
   }
   let sending: Promise<void> | undefined;

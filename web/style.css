@@ -479,6 +479,7 @@ footer {
     max-width: 165px;
   }
 }
+.network-summary,
 .rtc-summary {
   margin: 0 18px 14px;
   padding: 13px 16px;

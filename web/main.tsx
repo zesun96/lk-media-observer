@@ -530,12 +530,17 @@ function Table({
   );
 }
 function App() {
+  const [lab, setLab] = useState(false);
+  const [anchor, setAnchor] = useState("");
+  const [captureSpan, setCaptureSpan] = useState(90);
+  const [exporting, setExporting] = useState(false);
   const [grafana, setGrafana] = useState(false);
   useEffect(() => {
     fetch("/healthz")
       .then((r) => r.json())
       .then((v) => {
         setGrafana(v.grafana);
+        setLab(!!v.lab);
         if (v.demo) preview(true);
       })
       .catch(() => {});
@@ -609,6 +614,71 @@ function App() {
     };
   }, [demo, key, selected, peer, mins, end, tick, paused, source]);
   const room = data?.Rooms[0];
+  useEffect(() => setAnchor(""), [peer, room?.Room]);
+  const incidents =
+    data?.Events.filter((e) =>
+      [
+        "signalReconnecting",
+        "reconnecting",
+        "resume_failed",
+        "full_reconnect",
+        "observertcIssue",
+        "network",
+      ].includes(e.kind),
+    )
+      .slice(-40)
+      .reverse() ?? [];
+  async function exportTrace(openLab: boolean) {
+    if (!room || !data || !peer || exporting) return;
+    setExporting(true);
+    try {
+      const eventAt =
+        anchor === "end" ? undefined : Number(anchor) || incidents[0]?.at;
+      const after = Math.floor(captureSpan / 3) * 1000;
+      const duration = captureSpan * 1000;
+      const to = eventAt
+        ? Math.min(data.To, eventAt + after)
+        : Math.min(data.To, room.Last + 1);
+      const from = Math.max(
+        data.From,
+        eventAt ? eventAt - duration + after : to - duration,
+      );
+      const query = new URLSearchParams({
+        room: room.Room,
+        peer,
+        from: String(from),
+        to: String(to),
+        demo: demo ? "1" : "0",
+      });
+      const response = await fetch("/api/replay?" + query, {
+        headers: { Authorization: "Bearer " + key },
+      });
+      if (!response.ok)
+        throw Error(
+          response.status === 404
+            ? "所选窗口缺少该参与者的记录，请更换时间或选择其他参与者。"
+            : "网络现场导出失败 · HTTP " + response.status,
+        );
+      const trace = await response.json();
+      if (trace.partial) throw Error("现场记录不完整，请缩小时间范围后重试。");
+      if (openLab) {
+        sessionStorage.setItem("lk-trace-v1", JSON.stringify(trace));
+        location.assign("/lab/");
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(trace)], { type: "application/json" }),
+        );
+        a.download = "network-trace.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
   const visible = useMemo(
     () =>
       rooms.filter((r) =>
@@ -693,6 +763,11 @@ function App() {
             <small>{updated ? time(updated) : "正在查询"}</small>
           </div>
           <div className="row wrap">
+            {lab && (
+              <a href="/lab/" className="link">
+                网络实验室 ↗
+              </a>
+            )}
             <input
               aria-label="结束时间"
               type="datetime-local"
@@ -755,6 +830,50 @@ function App() {
                 </button>
               </div>
             </div>
+            {peer && (
+              <div className="row wrap network-summary">
+                <strong>网络现场</strong>
+                <select
+                  aria-label="选择故障时间"
+                  value={anchor}
+                  onChange={(e) => setAnchor(e.target.value)}
+                >
+                  <option value="">自动定位最近异常</option>
+                  <option value="end">会议窗口末尾</option>
+                  {incidents.map((e, i) => (
+                    <option key={i} value={e.at}>
+                      {time(e.at)} · {e.kind}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="现场时长"
+                  value={captureSpan}
+                  onChange={(e) => setCaptureSpan(Number(e.target.value))}
+                >
+                  {[15, 30, 60, 90, 180, 300].map((s) => (
+                    <option key={s} value={s}>
+                      {anchor === "end" || (!anchor && !incidents.length)
+                        ? "末尾 " + s + " 秒"
+                        : "前 " + (s - s / 3) + " / 后 " + s / 3 + " 秒"}
+                    </option>
+                  ))}
+                </select>
+                <span>限当前查询窗口</span>
+                <button disabled={exporting} onClick={() => exportTrace(false)}>
+                  导出网络现场
+                </button>
+                {lab && (
+                  <button
+                    className="primary"
+                    disabled={exporting}
+                    onClick={() => exportTrace(true)}
+                  >
+                    在实验室重测 ↗
+                  </button>
+                )}
+              </div>
+            )}
             {data.Partial && (
               <div className="notice">
                 记录超出查询或留存上限，请缩短时间窗口。当前结果不完整。

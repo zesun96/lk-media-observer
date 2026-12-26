@@ -73,6 +73,12 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 		where += " AND room={room:String}"
 		params.Set("param_room", q.Room)
 	}
+	if q.Replay {
+		params.Set("param_focus", q.Focus)
+		joins := "SELECT DISTINCT joinId" + where + " AND origin='client' AND peer={focus:String} AND joinId!=''"
+		sql := "SELECT *" + where + " AND (peer={focus:String} OR (origin='client' AND joinId IN (" + joins + "))) ORDER BY at,id"
+		return c.read(ctx, sql, params, 1, fn)
+	}
 	// Aggregate by subscription and by time independently. Returning all raw
 	// samples to Go here would grow with participants × tracks × duration.
 	const measures = `room,origin,dir,'sample' AS kind, count() AS observations,
@@ -94,7 +100,7 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 	}
 	buckets += " GROUP BY room,origin,dir,lastAt"
 	params.Set("param_step", strconv.FormatInt(q.Step, 10))
-	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' ORDER BY at DESC"}
+	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' ORDER BY at DESC"}
 	if q.Room != "" {
 		queries = append(queries, buckets)
 	}

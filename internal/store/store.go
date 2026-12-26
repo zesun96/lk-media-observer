@@ -12,6 +12,7 @@ type Query struct {
 	From, To            int64
 	Room, Focus, Origin string
 	Step                int64
+	Replay              bool
 }
 
 // Record separates storage-side aggregates from the ingestion wire format.

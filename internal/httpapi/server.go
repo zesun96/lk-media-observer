@@ -54,13 +54,26 @@ func (a *server) trustedRequest(r *http.Request) bool {
 func (a *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		respond(w, map[string]bool{"demo": a.cfg.Demo, "auth": a.cfg.AdminKey != "" && !a.trustedRequest(r), "grafana": a.trustedRequest(r) && a.cfg.Grafana != nil})
+		respond(w, map[string]bool{"demo": a.cfg.Demo, "auth": a.cfg.AdminKey != "" && !a.trustedRequest(r), "grafana": a.trustedRequest(r) && a.cfg.Grafana != nil, "lab": a.trustedRequest(r) && a.cfg.Lab != nil})
 	})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		fmt.Fprintf(w, "observer_rows_total %d\nobserver_rejected_total %d\nobserver_storage_errors_total %d\nobserver_warning_samples_total %d\n", a.accepted.Load(), a.rejected.Load(), a.failures.Load(), a.alerts.Load())
 	})
 	mux.HandleFunc("GET /api/report", a.report)
+	mux.HandleFunc("GET /api/replay", a.report)
+	if a.cfg.Lab != nil && a.cfg.TrustedIP != "" {
+		proxy := http.StripPrefix("/lab", httputil.NewSingleHostReverseProxy(a.cfg.Lab))
+		mux.HandleFunc("/lab/", func(w http.ResponseWriter, r *http.Request) {
+			if !a.trustedRequest(r) {
+				http.NotFound(w, r)
+				return
+			}
+			r.Header.Del("Authorization")
+			r.Header.Del("Cookie")
+			proxy.ServeHTTP(w, r)
+		})
+	}
 	if a.cfg.Grafana != nil && a.cfg.TrustedIP != "" {
 		proxy := httputil.NewSingleHostReverseProxy(a.cfg.Grafana)
 		mux.HandleFunc("/grafana/", func(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +104,7 @@ func (a *server) handler() http.Handler {
 		if r.URL.Path == "/api/ingest" && a.cfg.Origin != "" && r.Header.Get("Origin") == a.cfg.Origin {
 			w.Header().Set("Access-Control-Allow-Origin", a.cfg.Origin)
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			w.Header().Set("Access-Control-Expose-Headers", "X-Observer-Time")
 			w.Header().Set("Access-Control-Allow-Methods", "POST")
 			if r.Method == "OPTIONS" {
 				w.WriteHeader(204)

@@ -29,6 +29,9 @@ func (e *Row) valid() bool {
 	if e.Room == "" || e.Kind == "" || len(e.ID) > 192 {
 		return false
 	}
+	if e.Kind == "networkTrace" && (e.Origin != "client" || e.Peer == "" || e.Track == "" || e.JoinID == "" || e.Dir != "down" && e.Dir != "up") {
+		return false
+	}
 	switch e.Origin {
 	case "sfu", "client":
 		if e.Kind == "sample" && (e.Track == "" || e.Peer == "" || (e.Dir != "down" && e.Dir != "up")) {

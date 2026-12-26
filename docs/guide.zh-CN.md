@@ -74,7 +74,7 @@ bin/livekit-observed --config /path/to/livekit.yaml
 
 ## Web 和 React Native
 
-安装本仓库的 bin/lk-media-observer-client-1.2.0.tgz。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
+安装本仓库的 `bin/lk-media-observer-client-1.3.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
 
 ```ts
 import { observeRoom, replayPending } from '@lk-media-observer/client'
@@ -127,7 +127,7 @@ async function leaveRoom() {
 ## 弱网和离线补传
 
 - 配置 `offline.namespace` 后 Web 使用 IndexedDB。省略 offline 时只在内存保留 1024 条。前缀由采集地址和账号命名空间组成，不能使用令牌、手机号或所有用户共用的常量。切换账号前停止旧 watcher。命名空间用于隔离正常读写，同源脚本仍能读取存储，设备上的记录未另行加密。
-- 持久模式每个 watcher 默认 8192 条，可设置 `offline.capacity`，最大 50000 条。超限优先淘汰旧 sample，再淘汰旧事件。7 天是重放时限，加载和运行时清理过期记录，应用未打开时不会自行清理。以每 5 秒 16 条样本计算，8192 条约能保留 43 分钟，实际取决于轨道、分层和事件数量。
+- 持久模式每个 watcher 默认 8192 条，可设置 `offline.capacity`，最大 50000 条。超限优先淘汰旧 `sample` 和 `networkTrace`，再淘汰旧事件。7 天是重放时限，加载和运行时清理过期记录，应用未打开时不会自行清理。以每 5 秒 16 条样本计算，8192 条约能保留 43 分钟，实际取决于轨道、分层和事件数量。
 - 先异步写本地，再按原 room、peer、joinId 分组，每批最多 200 条。收到采集器 HTTP 204 后删除。超时和网络错误按采样节拍指数退避，退避最多约 60 秒，Web online 事件立即尝试。401 或 403 会刷新一次令牌。服务端指明无效记录时单独剔除。业务后端需能校验历史入会归属并签发旧会话上报令牌，不能直接信任客户端提交的 SID。
 - 补传沿用原始 ID 和发生时间。查历史窗口时按问题发生时间定位。多标签页或确认丢失可能重发，ClickHouse 报表按键去重。Prometheus 接收计数按成功接收次数累加，可能包含重试。登录后 `replayPending` 只尝试一次，在尚未参会时可于网络恢复后再次调用。登录和入会紧邻时可只用 observeRoom 自动重放。
 - RN 使用 `import { asyncStorageQueue } from '@lk-media-observer/client'`，设置 `offline: {namespace: stableOpaqueAccountId, store: asyncStorageQueue(AsyncStorage)}`。适配器要求 getAllKeys、multiGet、multiSet、multiRemove 接口。前后台切换调用 `watcher.context('appState', state)`，网络变化调用 `watcher.context('network', type)`，避免传入地址或设备名。用 NetInfo 恢复通知触发 `void watcher.flush()`，切后台时尽早调用 `void watcher.persist()`。已验证接口模拟，未在 RN 真机上验证。RN 可先省略两个 Web 诊断插件及其 import。
@@ -137,7 +137,7 @@ async function leaveRoom() {
 
 [打开实际 Chrome 双端测试](http://192.168.3.147:8790/?end=2026-12-26T22:06&view=rtcstats)。会议 RM_RNanodmV8EbH，按北京时间查看。接收端模拟上报确认丢失和持续请求失败，未调用 stop 就关闭页面。重开后未再次入会，补传了 69 条，包含初次已写入但确认丢失的记录。
 
-SDK 1.2.0 的可选入口使用 [rtcStats](https://github.com/rtcstats/rtcstats) 2.7.0（MIT）。在 room.connect 之前安装，按 joinId 和连接编号查看协商、ICE、状态变化、耗时和附近的网络与重连事件。事件时间线中的 rtcstats 链接可直接进入对应连接。报告导出为本平台的 JSON。
+SDK 从 1.2.0 开始提供的可选入口使用 [rtcStats](https://github.com/rtcstats/rtcstats) 2.7.0（MIT）。在 room.connect 之前安装，按 joinId 和连接编号查看协商、ICE、状态变化、耗时和附近的网络与重连事件。事件时间线中的 rtcstats 链接可直接进入对应连接。报告导出为本平台的 JSON。
 
 只保存白名单方法、状态、候选类型和协议等摘要。不会把原始 SDP、候选串、凭证、设备标签、异常文本或完整 getStats 发到采集器。未启用第三方上传和额外的周期性 getStats，rtcStats 仍在首次连接成功或失败时读取一次统计。首次启用后页面级 RTCPeerConnection 包装保留到刷新，stop 会解除房间绑定。绑定读取 JS 2.21.0 内部 PCTransport._pc，对 SDK 升级需重跑浏览器测试。初次绑定前每连接最多暂存 128 条，最多 64 个未绑定连接。未匹配到具体房间的记录不上传。
 

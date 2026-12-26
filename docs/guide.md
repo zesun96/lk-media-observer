@@ -24,6 +24,7 @@ Open [the local console](http://127.0.0.1:8790/). Demo mode uses in-memory meeti
 | `OBSERVER_ADMIN_KEY` | Report access. Required for non-loopback listeners. Use a separate random value of at least 24 characters. |
 | `OBSERVER_FILE` | Local journal path. Defaults to `data/records.jsonl`. |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | Set the HTTP URL to use ClickHouse. The user defaults to `default`. |
+| `OBSERVER_LAB` | Optional loopback HTTP endpoint for the trusted [network lab](replay.md) proxy. |
 | `OBSERVER_ORIGIN` | Exact browser origin allowed for cross-origin requests to `/api/ingest`. |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Enable signature verification for LiveKit webhooks. |
 
@@ -38,6 +39,8 @@ Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and 
 5. To forward recognized events from JSON logs, build `go build -o bin/log-forward ./cmd/log-forward` and pipe the logs to `bin/log-forward` with the same observer environment variables.
 
 ## Connect clients
+
+For incident capture and replay, see [Network incidents](replay.md).
 
 Build the client with `npm run sdk` and run `npm pack ./sdk --pack-destination bin` after creating the binary directory. Install the resulting archive in the application alongside `livekit-client`.
 

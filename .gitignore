@@ -11,3 +11,6 @@ bin/
 state/
 tools/
 deploy/targets/*.json
+captures/
+reports/
+network-trace*.json

@@ -50,6 +50,24 @@ func (a *server) report(w http.ResponseWriter, r *http.Request) {
 		a.preview.Unlock()
 	}
 	origin := p.Get("origin")
+	if r.URL.Path == "/api/replay" {
+		if p.Get("room") == "" || p.Get("peer") == "" || to-from > 300000 {
+			http.Error(w, "room, peer and a window of at most 300 seconds are required", 400)
+			return
+		}
+		trace, err := report.Replay(ctx, db, store.Query{From: from, To: to, Room: p.Get("room"), Focus: p.Get("peer"), Replay: true})
+		if err != nil {
+			http.Error(w, "trace unavailable", 503)
+			return
+		}
+		if len(trace.Rows) == 0 {
+			http.Error(w, "no matching observations", 404)
+			return
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="network-trace.json"`)
+		respond(w, trace)
+		return
+	}
 	if origin != "" && origin != "sfu" && origin != "client" {
 		http.Error(w, "invalid source", 400)
 		return

@@ -1,5 +1,12 @@
-﻿import { RoomEvent, type Room, version } from "livekit-client";
+﻿import {
+  DisconnectReason,
+  RoomEvent,
+  type Room,
+  version,
+} from "livekit-client";
 
+import { recorder, type RecorderOptions } from "./recorder.js";
+export type { RecorderOptions } from "./recorder.js";
 import { outbox, type DeliveryOptions, type Item } from "./outbox.js";
 export {
   asyncStorageQueue,
@@ -23,6 +30,7 @@ export type Diagnostics = {
   close: () => void;
 };
 export type Options = DeliveryOptions & {
+  recorder?: RecorderOptions;
   trace?: TraceAdapter;
   diagnostics?: (emit: (kind: string, fields: object) => void) => Diagnostics;
   joinId: string;
@@ -58,7 +66,8 @@ export function delta(prev: Counter | undefined, x: Counter) {
 
 // Install once per explicit join. A reconnect keeps the join ID across SID changes.
 export function observeRoom(room: Room, opts: Options) {
-  const box = outbox(opts);
+  let recording: ReturnType<typeof recorder> | undefined;
+  const box = outbox(opts, (...args) => recording?.sync(...args));
   let lastPeer = "";
   const early: Item[] = [];
   const baselines = new Map<string, Counter>();
@@ -92,6 +101,18 @@ export function observeRoom(room: Room, opts: Options) {
     };
     if (sid) box.add(row);
     else if (early.length < 128) early.push(row);
+    if (
+      kind === "reconnecting" ||
+      kind === "signalReconnecting" ||
+      kind === "observertcIssue" ||
+      (kind === "network" &&
+        (row.reason === "offline" || row.reason === "none")) ||
+      (kind === "quality" &&
+        (row.reason === "poor" || row.reason === "lost")) ||
+      (kind.startsWith("rtcstats.") &&
+        (row.reason === "failed" || row.reason === "disconnected"))
+    )
+      recording?.capture();
   };
   let diagnostics: Diagnostics | undefined;
   let epoch = 0;
@@ -113,6 +134,36 @@ export function observeRoom(room: Room, opts: Options) {
       if (!sid || stopped) return;
       for (const row of early.splice(0)) box.add({ ...row, room: sid });
       trace?.sync();
+      if (opts.recorder && !recording) {
+        recording = recorder(
+          room,
+          opts.recorder,
+          (row) => add("networkTrace", row),
+          opts.onError,
+        );
+        if (typeof navigator !== "undefined") {
+          const network = (
+            navigator as Navigator & {
+              connection?: EventTarget & { type?: string };
+            }
+          ).connection;
+          if (network?.addEventListener) {
+            const update = () => {
+              const t = network.type;
+              if (
+                t &&
+                (t === "wifi" || t === "cellular" || t === "none") &&
+                t !== lastNetwork
+              )
+                context("network", t);
+            };
+            update();
+            network.addEventListener("change", update);
+            listeners.push(() => network.removeEventListener("change", update));
+          }
+        }
+        void recording.tick();
+      }
       add("connected");
       void flush();
     } catch (e) {
@@ -135,6 +186,11 @@ export function observeRoom(room: Room, opts: Options) {
   }
   for (const event of [RoomEvent.Reconnected, RoomEvent.Disconnected]) {
     listen(event, (reason) => {
+      if (
+        event === RoomEvent.Disconnected &&
+        reason !== DisconnectReason.CLIENT_INITIATED
+      )
+        recording?.capture();
       if (sid) trace?.sync();
       add(event, {
         duration: since === undefined ? 0 : Math.round(now() - since),
@@ -143,6 +199,7 @@ export function observeRoom(room: Room, opts: Options) {
       since = undefined;
       baselines.clear();
       paths.clear();
+      recording?.reset();
       resetDiagnostics();
       void flush();
     });
@@ -165,10 +222,17 @@ export function observeRoom(room: Room, opts: Options) {
       add(event, { track: p.trackSid, publisher: owner.sid, source: p.source }),
     );
   }
+  let lastNetwork = "";
   const context = (
     kind: "network" | "appState" | "ice" | "audioRoute" | "visibility",
     reason: string,
-  ) => add(kind, { reason: reason.slice(0, 120) });
+  ) => {
+    if (kind === "network" && (reason === "wifi" || reason === "cellular")) {
+      if (lastNetwork && lastNetwork !== reason) recording?.capture();
+      lastNetwork = reason;
+    }
+    add(kind, { reason: reason.slice(0, 120) });
+  };
   if (typeof window !== "undefined" && window.addEventListener) {
     for (const event of ["offline", "online"]) {
       const fn = () => {
@@ -316,6 +380,7 @@ export function observeRoom(room: Room, opts: Options) {
     Math.max(1000, opts.intervalMs ?? 5000),
   );
   return {
+    capture: () => recording?.capture(),
     context,
     flush,
     sample,
@@ -324,6 +389,7 @@ export function observeRoom(room: Room, opts: Options) {
     stop: async () => {
       if (stopped) return;
       trace?.close();
+      recording?.close();
       stopped = true;
       resetDiagnostics();
       clearInterval(timer);

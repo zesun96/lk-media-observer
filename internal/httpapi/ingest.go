@@ -68,5 +68,6 @@ func (a *server) save(w http.ResponseWriter, r *http.Request, rows []telemetry.R
 		}
 	}
 	a.accepted.Add(uint64(len(rows)))
+	w.Header().Set("X-Observer-Time", strconv.FormatInt(time.Now().UnixMilli(), 10))
 	w.WriteHeader(204)
 }
