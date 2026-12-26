@@ -1,6 +1,6 @@
 # LiveKit Media Observer 中文指南
 
-[中文首页](README.zh-CN.md) · [English](guide.md) · [选型与排查手册](RESEARCH.zh-CN.md)
+[中文首页](README.zh-CN.md) · [English](guide.md) · [选型与排查手册](RESEARCH.zh-CN.md) · [多房间容量与补传验收](capacity.zh-CN.md)
 
 面向自建 LiveKit 的会议观测平台。Go 服务接收 SDK、SFU、Webhook 和日志数据，React + ECharts 提供会议回看、筛选、诊断和 JSON 导出。ClickHouse 保存明细，Prometheus 和 Grafana 提供指标与规则。适配过的版本为 LiveKit Server 1.13.5、JS 2.21.0、CLI 2.18.2。
 

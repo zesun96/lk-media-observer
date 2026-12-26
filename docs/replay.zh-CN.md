@@ -1,6 +1,6 @@
 # 现场采集与网络重测
 
-[接入指南](guide.zh-CN.md) · [English](replay.md)
+[接入指南](guide.zh-CN.md) · [多房间与补传验收](capacity.zh-CN.md) · [English](replay.md)
 
 观测台负责保存客户侧与 SFU 证据，配套的 `lk-network-lab` 根据现场生成可编辑的网络条件。点击「开始实验」之后，实验室会创建单独的测试会议，使用合成视频测量重连、画面中断和重传。
 
