@@ -1,6 +1,13 @@
-﻿import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { Trend, time, type Totals } from "./chart";
+import {
+  chooseLanguage,
+  translate as t,
+  useLanguage,
+  type Message,
+} from "./i18n";
+import { localizeReport, roomDisplayName } from "./report-language";
 import "./style.css";
 
 type Room = Totals & {
@@ -73,18 +80,18 @@ const size = (n: number) => {
 };
 const pct = (a: number, b: number) =>
   b ? ((a * 100) / b).toFixed(2) + "%" : "—";
-const label: Record<string, string> = {
-  camera: "摄像头",
-  microphone: "麦克风",
-  screen_share: "屏幕共享",
-  screen_share_audio: "共享音频",
-  signal: "信令",
-  data: "数据",
+const label: Record<string, Message> = {
+  camera: "camera",
+  microphone: "microphone",
+  screen_share: "screenShare",
+  screen_share_audio: "screenAudio",
+  signal: "signaling",
+  data: "data",
 };
-const origins: Record<string, string> = {
-  sfu: "SFU 实测",
-  client: "客户端样本",
-  events: "仅事件",
+const origins: Record<string, Message> = {
+  sfu: "sfuMeasured",
+  client: "clientSamples",
+  events: "eventsOnly",
 };
 // Display names are presentation metadata, not participant keys.
 function displayName(data: Report, sid?: string) {
@@ -115,6 +122,7 @@ function Table({
   focus: string;
   setFocus: (s: string) => void;
 }) {
+  useLanguage();
   const [tab, change] = useState(() => {
       const view = new URLSearchParams(location.search).get("view");
       return view === "rtcstats" ? 5 : view === "observertc" ? 4 : 0;
@@ -133,7 +141,7 @@ function Table({
       tab === 1 ? undefined : e.Publisher,
       tab === 1 ? undefined : displayName(data, e.Publisher),
       e.Source,
-      label[e.Source],
+      label[e.Source] && t(label[e.Source]),
     ),
   ).sort((a, b) => b[sort] - a[sort]);
   const diagnostics = data.Events.filter(
@@ -237,7 +245,7 @@ function Table({
   };
   const publisher = (sid: string, source: string) => {
     if (!sid && (source === "signal" || source === "data"))
-      return <small>不适用</small>;
+      return <small>{t("notApplicable")}</small>;
     return link(sid);
   };
   return (
@@ -245,10 +253,10 @@ function Table({
       <div className="row wrap">
         <nav>
           {[
-            "轨道排行",
-            "参与者",
-            "订阅明细",
-            "事件时间线",
+            t("tracks"),
+            t("participants"),
+            t("subscriptions"),
+            t("timeline"),
             "ObserveRTC",
             "rtcStats",
           ].map((s, i) => (
@@ -273,11 +281,7 @@ function Table({
             </button>
           )}
           <input
-            placeholder={
-              tab >= 3
-                ? "事件 / 显示名 / SID / joinId"
-                : "搜索显示名、SID、轨道或来源"
-            }
+            placeholder={tab >= 3 ? t("eventsSearch") : t("mediaSearch")}
             value={term}
             onChange={(e) => {
               search(e.target.value);
@@ -293,10 +297,10 @@ function Table({
               }}
             >
               {Object.entries({
-                Down: "下行优先",
-                Up: "上行优先",
-                RTX: "重传优先",
-                RTT: "延迟优先",
+                Down: t("byDown"),
+                Up: t("byUp"),
+                RTX: t("byRTX"),
+                RTT: t("byRTT"),
               }).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -311,7 +315,7 @@ function Table({
           {pcs.size ? (
             <>
               <select
-                aria-label="WebRTC 连接"
+                aria-label={t("connectionFilter")}
                 style={{ maxWidth: "100%" }}
                 value={current ? pc : ""}
                 onChange={(e) => {
@@ -319,30 +323,35 @@ function Table({
                   setPage(0);
                 }}
               >
-                <option value="">全部 {pcs.size} 个连接</option>
+                <option value="">
+                  {t("allConnections", { count: pcs.size })}
+                </option>
                 {[...pcs].map(([k, e]) => (
                   <option key={k} value={k}>
                     {describe(data, e.peer)} · {e.source} ·{" "}
-                    {{ up: "上行", down: "下行", both: "双向" }[e.dir || ""]} ·{" "}
-                    {e.joinId?.slice(0, 8)}
+                    {
+                      { up: t("up"), down: t("down"), both: t("both") }[
+                        e.dir || ""
+                      ]
+                    }{" "}
+                    · {e.joinId?.slice(0, 8)}
                   </option>
                 ))}
               </select>
               <span>
-                {lane.filter(isTrace).length} 条调用与状态记录 ·{" "}
-                {
-                  lane.filter(
+                {t("traceSummary", {
+                  total: lane.filter(isTrace).length,
+                  failed: lane.filter(
                     (e) =>
                       e.kind.endsWith("OnFailure") || e.reason === "failed",
-                  ).length
-                }{" "}
-                条失败记录 ·{" "}
-                {lane.filter((e) => e.kind === "rtcstats.restartIce").length} 次
-                ICE 重启
+                  ).length,
+                  restarts: lane.filter((e) => e.kind === "rtcstats.restartIce")
+                    .length,
+                })}
               </span>
             </>
           ) : (
-            "当前时间段没有 rtcStats 连接事件。请将查询范围扩至入会时刻，并确认客户端在连接前已启用追踪。"
+            t("traceEmpty")
           )}
         </div>
       )}
@@ -351,23 +360,24 @@ function Table({
           {diagnostics.length ? (
             <>
               <strong>ObserveRTC</strong>　
-              {new Set(diagnostics.map((e) => e.peer)).size} 个参与者 ·{" "}
-              {diagnostics.filter((e) => e.kind === "observertcIssue").length}{" "}
-              次异常 ·{" "}
-              {
-                diagnostics.filter((e) => e.kind === "observertcResolved")
-                  .length
-              }{" "}
-              次恢复　
+              {t("scoreSummary", {
+                peers: new Set(diagnostics.map((e) => e.peer)).size,
+                issues: diagnostics.filter((e) => e.kind === "observertcIssue")
+                  .length,
+                resolved: diagnostics.filter(
+                  (e) => e.kind === "observertcResolved",
+                ).length,
+              })}
+              　
               {scores.length > 0 && (
                 <>
-                  窗口最低参考分{" "}
+                  {t("minScore")}{" "}
                   <strong>{Math.min(...scores).toFixed(1)} / 5</strong>
                 </>
               )}
             </>
           ) : (
-            "当前时间段没有 ObserveRTC 评分或事件。请确认查询范围覆盖了音视频采样时段，且客户端已启用诊断。"
+            t("scoreEmpty")
           )}
         </div>
       )}
@@ -378,14 +388,14 @@ function Table({
               <tr>
                 {[
                   ...(tab
-                    ? ["显示名", "参与者 SID"]
-                    : ["轨道 SID", "来源", "发布者"]),
-                  tab ? "接收轨数" : "接收人数",
-                  "上行",
-                  "下行",
-                  "下行占比",
-                  "重传",
-                  "峰值 RTT",
+                    ? [t("displayName"), t("participantSID")]
+                    : [t("trackSID"), t("source"), t("publisher")]),
+                  tab ? t("tracksReceived") : t("subscribers"),
+                  t("up"),
+                  t("down"),
+                  t("downShare"),
+                  t("rtx"),
+                  t("peakRTT"),
                 ].map((s) => (
                   <th key={s}>{s}</th>
                 ))}
@@ -422,7 +432,7 @@ function Table({
                   </td>
                   {!tab && (
                     <>
-                      <td>{label[e.source] || e.source}</td>
+                      <td>{label[e.source] ? t(label[e.source]) : e.source}</td>
                       <td>{publisher(e.pub, e.source)}</td>
                     </>
                   )}
@@ -450,16 +460,16 @@ function Table({
             <thead>
               <tr>
                 {[
-                  "参与者",
-                  "方向",
-                  "轨道",
-                  "发布者",
-                  "流量",
-                  "重传 / 填充",
-                  "丢包估计",
-                  "RTT / 抖动 ms",
+                  t("participants"),
+                  t("direction"),
+                  t("track"),
+                  t("publisher"),
+                  t("traffic"),
+                  t("rtxPadding"),
+                  t("estLoss"),
+                  t("rttJitter"),
                   "NACK / PLI",
-                  "视频层字节 / 画面",
+                  t("layers"),
                 ].map((t) => (
                   <th key={t}>{t}</th>
                 ))}
@@ -469,7 +479,7 @@ function Table({
               {edges.slice(pos, pos + 12).map((e, i) => (
                 <tr key={i}>
                   <td>{link(e.Peer)}</td>
-                  <td>{e.Dir === "up" ? "发布" : "接收"}</td>
+                  <td>{e.Dir === "up" ? t("publish") : t("receive")}</td>
                   <td>{e.Track}</td>
                   <td>{publisher(e.Publisher, e.Source)}</td>
                   <td>{size(e.Down + e.Up)}</td>
@@ -499,14 +509,18 @@ function Table({
             <thead>
               <tr>
                 {[
-                  "时间 ↓",
-                  tab === 5 ? "连接" : tab === 4 ? "方向" : "来源",
-                  "事件",
-                  "参与者",
-                  "原因 / 轨道",
-                  tab === 5 ? "耗时" : "恢复耗时",
-                  "平台 / 版本",
-                  "入会 ID",
+                  t("timeOrder"),
+                  tab === 5
+                    ? t("connection")
+                    : tab === 4
+                      ? t("direction")
+                      : t("source"),
+                  t("event"),
+                  t("participants"),
+                  t("reason"),
+                  tab === 5 ? t("elapsed") : t("recoveryTime"),
+                  t("version"),
+                  t("joinId"),
                 ].map((t) => (
                   <th key={t}>{t}</th>
                 ))}
@@ -524,7 +538,8 @@ function Table({
                         ? e.source
                         : "LiveKit"
                       : tab === 4
-                        ? { up: "上行", down: "下行" }[e.dir || ""] || "客户端"
+                        ? { up: t("up"), down: t("down") }[e.dir || ""] ||
+                          t("client")
                         : e.origin}
                   </td>
                   <td>
@@ -545,10 +560,10 @@ function Table({
                         e.kind.slice(9)
                       ) : tab === 4 ? (
                         {
-                          observertcIssue: "异常",
-                          observertcResolved: "恢复",
-                          observertcScore: "参考分",
-                          observertcEvent: "链路事件",
+                          observertcIssue: t("issue"),
+                          observertcResolved: t("recovered"),
+                          observertcScore: t("score"),
+                          observertcEvent: t("pathEvent"),
                         }[e.kind] || e.kind
                       ) : (
                         e.kind
@@ -570,18 +585,18 @@ function Table({
           </table>
         )}
       </div>
-      {!count && <p className="empty">没有匹配记录</p>}
+      {!count && <p className="empty">{t("noMatch")}</p>}
       <footer>
-        共 {count} 条{" "}
+        {t("total", { count })}{" "}
         <button disabled={pos === 0} onClick={() => setPage(pos / 12 - 1)}>
-          上一页
+          {t("prev")}
         </button>{" "}
         {pos / 12 + 1} / {last + 1}{" "}
         <button
           disabled={pos / 12 === last}
           onClick={() => setPage(pos / 12 + 1)}
         >
-          下一页
+          {t("next")}
         </button>
       </footer>
     </section>
@@ -609,7 +624,21 @@ function ConsoleRoute() {
   return <App key={demo ? "demo" : "live"} demoRoute={demo} />;
 }
 
+class ReportFailure extends Error {
+  constructor(
+    readonly key: Message,
+    readonly status = 0,
+  ) {
+    super(key);
+  }
+  static from(error: unknown) {
+    return error instanceof ReportFailure
+      ? error
+      : new ReportFailure("requestError");
+  }
+}
 function App({ demoRoute }: { demoRoute: boolean }) {
+  const language = useLanguage();
   const initial = useMemo(() => new URLSearchParams(location.search), []);
   const [windowStart, setWindowStart] = useState(() => {
     const from = Number(initial.get("from")),
@@ -639,11 +668,11 @@ function App({ demoRoute }: { demoRoute: boolean }) {
   const [source, setSource] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]),
     [selected, select] = useState(() => initial.get("room") || ""),
-    [data, setData] = useState<Report>(),
+    [raw, setData] = useState<Report>(),
     [filter, search] = useState(""),
     [peer, focus] = useState("");
   const [key, login] = useState(""),
-    [error, fail] = useState(""),
+    [error, fail] = useState<ReportFailure>(),
     [quality, mode] = useState(false),
     [demo, preview] = useState(demoRoute);
   const [mins, range] = useState(() => {
@@ -701,10 +730,9 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           headers: key ? { Authorization: "Bearer " + key } : {},
         });
         if (!res.ok)
-          throw Error(
-            res.status === 401
-              ? "请填写控制台密钥"
-              : "查询失败 · HTTP " + res.status,
+          throw new ReportFailure(
+            res.status === 401 ? "auth" : "queryError",
+            res.status,
           );
         return res.json();
       };
@@ -714,14 +742,14 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           list.Rooms.find((x) => x.Room === selected) ?? list.Rooms[0];
         const report = room ? await get(room.Room) : undefined;
         if (!off) {
-          fail("");
+          fail(undefined);
           setRooms(list.Rooms);
           setData(report);
           stamp(Date.now());
           if (room && !selected) select(room.Room);
         }
       } catch (e) {
-        if (!off) fail((e as Error).message);
+        if (!off) fail(ReportFailure.from(e));
       }
       if (!off && !paused && !end) timer = window.setTimeout(run, 15000);
     };
@@ -732,6 +760,10 @@ function App({ demoRoute }: { demoRoute: boolean }) {
       clearTimeout(timer);
     };
   }, [demo, key, selected, peer, mins, end, tick, paused, source, windowStart]);
+  const data = useMemo(
+    () => raw && localizeReport(raw, language, demo),
+    [raw, language, demo],
+  );
   const room = data?.Rooms[0];
   useEffect(() => setAnchor(""), [peer, room?.Room]);
   const incidents =
@@ -773,13 +805,12 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         headers: key ? { Authorization: "Bearer " + key } : {},
       });
       if (!response.ok)
-        throw Error(
-          response.status === 404
-            ? "所选窗口缺少该参与者的记录，请更换时间或选择其他参与者。"
-            : "网络现场导出失败 · HTTP " + response.status,
+        throw new ReportFailure(
+          response.status === 404 ? "noTrace" : "exportError",
+          response.status,
         );
       const trace = await response.json();
-      if (trace.partial) throw Error("现场记录不完整，请缩小时间范围后重试。");
+      if (trace.partial) throw new ReportFailure("partialTrace");
       if (openLab) {
         sessionStorage.setItem("lk-trace-v1", JSON.stringify(trace));
         location.assign("/lab/");
@@ -793,7 +824,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
     } catch (e) {
-      fail((e as Error).message);
+      fail(ReportFailure.from(e));
     } finally {
       setExporting(false);
     }
@@ -801,9 +832,11 @@ function App({ demoRoute }: { demoRoute: boolean }) {
   const visible = useMemo(
     () =>
       rooms.filter((r) =>
-        (r.Name + r.Room + r.Node).toLowerCase().includes(filter.toLowerCase()),
+        (roomDisplayName(r, language, demo) + r.Room + r.Node)
+          .toLowerCase()
+          .includes(filter.toLowerCase()),
       ),
-    [filter, rooms],
+    [filter, rooms, language, demo],
   );
   return (
     <main>
@@ -822,15 +855,17 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           Observer
         </div>
         <div className="sideHead">
-          会议列表 <b>{rooms.length}</b>
+          {t("roomList")} <b>{rooms.length}</b>
         </div>
         {lab && (
           <small className="lab-note">
-            仅统计上报的房间。隔离实验请查看<a href="/lab/">实验室历史</a>。
+            {t("roomHint")}
+            <a href="/lab/">{t("labHistory")}</a>
+            {t("period")}
           </small>
         )}
         <input
-          placeholder="搜索房间或节点"
+          placeholder={t("searchRooms")}
           value={filter}
           onChange={(e) => search(e.target.value)}
         />
@@ -844,9 +879,12 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                 focus("");
               }}
             >
-              <strong>{r.Name || r.Room}</strong>
+              <strong>{roomDisplayName(r, language, demo) || r.Room}</strong>
               <small>
-                {r.Sessions ?? r.Peers} 次入会 · {size(r.Down)} 下行
+                {t("roomTraffic", {
+                  joins: r.Sessions ?? r.Peers,
+                  bytes: size(r.Down),
+                })}
               </small>
             </button>
           ))}
@@ -854,11 +892,15 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         {grafana && (
           <a
             style={{ color: "#b4c1ea", textDecoration: "none", paddingLeft: 6 }}
-            href="/grafana/d/lk-observer/overview"
+            href={
+              language === "en"
+                ? "/grafana/d/lk-observer/livekit-observer"
+                : "/grafana/d/lk-observer-zh/livekit-observer"
+            }
             target="_blank"
             rel="noreferrer"
           >
-            Grafana 节点监控 ↗
+            {t("grafana")}
           </a>
         )}
         <small>LiveKit Media Observer · 1.0</small>
@@ -866,20 +908,39 @@ function App({ demoRoute }: { demoRoute: boolean }) {
       <article>
         <header className="row wrap">
           <div className="row">
-            <strong>会议观测</strong>
+            <strong>{t("console")}</strong>
             <span className={demo ? "badge demo" : "badge"}>
-              {demo ? "模拟数据" : paused || end ? "历史窗口" : "自动刷新"}
+              {demo
+                ? t("simulated")
+                : paused || end
+                  ? t("historical")
+                  : t("refreshing")}
             </span>
-            <small>{updated ? time(updated) : "正在查询"}</small>
+            <small>{updated ? time(updated) : t("loading")}</small>
           </div>
           <div className="row wrap">
+            <select
+              className="language"
+              aria-label={t("language")}
+              value={language}
+              onChange={(e) =>
+                chooseLanguage(e.target.value === "zh-CN" ? "zh-CN" : "en")
+              }
+            >
+              <option value="en" lang="en">
+                English
+              </option>
+              <option value="zh-CN" lang="zh-CN">
+                简体中文
+              </option>
+            </select>
             {lab && (
               <a href="/lab/" className="link">
-                网络实验室 ↗
+                {t("lab")}
               </a>
             )}
             <input
-              aria-label="结束时间"
+              aria-label={t("endTime")}
               type="datetime-local"
               step="0.001"
               value={end}
@@ -895,11 +956,11 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                   pin("");
                 }}
               >
-                回到现在
+                {t("now")}
               </button>
             )}
             <select
-              aria-label="查询范围"
+              aria-label={t("range")}
               value={windowStart ? 0 : mins}
               onChange={(e) => {
                 setWindowStart(0);
@@ -908,35 +969,41 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             >
               {windowStart > 0 && (
                 <option value={0}>
-                  测试窗口 ·{" "}
-                  {Math.round((new Date(end).getTime() - windowStart) / 1000)}{" "}
-                  秒
+                  {t("testWindow", {
+                    seconds: Math.round(
+                      (new Date(end).getTime() - windowStart) / 1000,
+                    ),
+                  })}
                 </option>
               )}
               {minuteRanges.map((x) => (
                 <option key={x} value={x}>
-                  近 {x < 60 ? x + " 分钟" : x / 60 + " 小时"}
+                  {x < 60
+                    ? t("minutes", { count: x })
+                    : x === 60
+                      ? t("hour")
+                      : t("hours", { count: x / 60 })}
                 </option>
               ))}
             </select>
             <button onClick={() => pause(!paused)}>
-              {paused ? "继续" : "暂停"}
+              {paused ? t("resume") : t("pause")}
             </button>
-            <button onClick={() => refresh(tick + 1)}>刷新</button>
+            <button onClick={() => refresh(tick + 1)}>{t("refresh")}</button>
           </div>
         </header>
         {error && (
           <div className="notice">
-            {error}{" "}
-            {error.includes("密钥") && (
+            {t(error.key, { status: error.status })}{" "}
+            {error.key === "auth" && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   login(String(new FormData(e.currentTarget).get("key")));
                 }}
               >
-                <input type="password" name="key" />
-                <button>登录</button>
+                <input aria-label={t("auth")} type="password" name="key" />
+                <button>{t("login")}</button>
               </form>
             )}
           </div>
@@ -947,36 +1014,36 @@ function App({ demoRoute }: { demoRoute: boolean }) {
               <div>
                 <h1>{room.Name || room.Room}</h1>
                 <small>
-                  {room.Room}　 /　 {room.Node || "未关联节点"}　 /　{" "}
-                  {origins[room.Origin]}　 /　 {time(data.From)} –{" "}
-                  {time(data.To)}
+                  {room.Room}　 /　 {room.Node || t("unknownNode")}　 /　{" "}
+                  {origins[room.Origin] ? t(origins[room.Origin]) : room.Origin}
+                  　 /　 {time(data.From)} – {time(data.To)}
                 </small>
               </div>
               <div className="row">
                 <select
-                  aria-label="统计来源"
+                  aria-label={t("statsSource")}
                   value={source}
                   onChange={(e) => setSource(e.target.value)}
                 >
-                  <option value="">自动 · 优先 SFU</option>
-                  <option value="sfu">仅 SFU</option>
-                  <option value="client">仅客户端</option>
+                  <option value="">{t("auto")}</option>
+                  <option value="sfu">{t("sfuOnly")}</option>
+                  <option value="client">{t("clientOnly")}</option>
                 </select>
                 <button className="primary" onClick={() => download(data)}>
-                  ↓ 导出诊断报告
+                  {t("export")}
                 </button>
               </div>
             </div>
             {peer && (
               <div className="row wrap network-summary">
-                <strong>网络现场</strong>
+                <strong>{t("networkTrace")}</strong>
                 <select
-                  aria-label="选择故障时间"
+                  aria-label={t("incident")}
                   value={anchor}
                   onChange={(e) => setAnchor(e.target.value)}
                 >
-                  <option value="">自动定位最近异常</option>
-                  <option value="end">会议窗口末尾</option>
+                  <option value="">{t("latestIncident")}</option>
+                  <option value="end">{t("endOfMeeting")}</option>
                   {incidents.map((e, i) => (
                     <option key={i} value={e.at}>
                       {time(e.at)} · {e.kind}
@@ -984,21 +1051,21 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                   ))}
                 </select>
                 <select
-                  aria-label="现场时长"
+                  aria-label={t("traceSpan")}
                   value={captureSpan}
                   onChange={(e) => setCaptureSpan(Number(e.target.value))}
                 >
                   {[15, 30, 60, 90, 180, 300].map((s) => (
                     <option key={s} value={s}>
                       {anchor === "end" || (!anchor && !incidents.length)
-                        ? "末尾 " + s + " 秒"
-                        : "前 " + (s - s / 3) + " / 后 " + s / 3 + " 秒"}
+                        ? t("lastSec", { seconds: s })
+                        : t("beforeAfter", { before: s - s / 3, after: s / 3 })}
                     </option>
                   ))}
                 </select>
-                <span>限当前查询窗口</span>
+                <span>{t("clipped")}</span>
                 <button disabled={exporting} onClick={() => exportTrace(false)}>
-                  导出网络现场
+                  {t("exportTrace")}
                 </button>
                 {lab && (
                   <button
@@ -1006,40 +1073,36 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                     disabled={exporting}
                     onClick={() => exportTrace(true)}
                   >
-                    在实验室重测 ↗
+                    {t("retest")}
                   </button>
                 )}
               </div>
             )}
-            {data.Partial && (
-              <div className="notice">
-                记录超出查询或留存上限，请缩短时间窗口。当前结果不完整。
-              </div>
-            )}
+            {data.Partial && <div className="notice">{t("partial")}</div>}
             <div className="kpis">
               {[
                 [
-                  "入会会话",
+                  t("sessions"),
                   room.Sessions ?? room.Peers,
-                  room.Peers +
-                    " 个 SID · 客户端 " +
-                    (room.ClientJoins ?? room.Clients) +
-                    " 次入会",
+                  t("joinSummary", {
+                    sids: room.Peers,
+                    joins: room.ClientJoins ?? room.Clients,
+                  }),
                 ],
                 [
-                  "累计下行",
+                  t("downTotal"),
                   size(room.Down),
-                  "重传占比 " + pct(room.RTX, room.Down),
+                  t("rtxRatio") + " " + pct(room.RTX, room.Down),
                 ],
                 [
-                  "累计上行",
+                  t("upTotal"),
                   size(room.Up),
-                  "统计样本 " + room.Samples.toLocaleString(),
+                  t("samples") + " " + room.Samples.toLocaleString(language),
                 ],
                 [
-                  "重连记录",
+                  t("reconnects"),
                   room.Reconnects,
-                  "峰值 RTT " + (room.RTT || "—") + " ms",
+                  t("peakRTT") + " " + (room.RTT || "—") + " ms",
                 ],
               ].map(([t, v, n], i) => (
                 <section key={t} className="panel metric">
@@ -1053,25 +1116,25 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             <div className="charts">
               <section className="panel">
                 <div className="row wrap">
-                  <h3>会议趋势</h3>
+                  <h3>{t("trends")}</h3>
                   <div className="switch">
                     <button
                       className={!quality ? "chosen" : ""}
                       onClick={() => mode(false)}
                     >
-                      流量
+                      {t("traffic")}
                     </button>
                     <button
                       className={quality ? "chosen" : ""}
                       onClick={() => mode(true)}
                     >
-                      质量
+                      {t("quality")}
                     </button>
                   </div>
                 </div>
                 {peer && (
                   <button onClick={() => focus("")}>
-                    筛选参与者 {describe(data, peer)} ×
+                    {t("filterBy")} {describe(data, peer)} ×
                   </button>
                 )}
                 <Trend
@@ -1079,11 +1142,11 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                   step={data.Step}
                   quality={quality}
                 />
-                <small>按 {data.Step / 1000} 秒分桶 · 采样缺失不计入总量</small>
+                <small>{t("bucket", { seconds: data.Step / 1000 })}</small>
               </section>
               <section className="panel">
                 <div className="row">
-                  <h3>诊断线索</h3>
+                  <h3>{t("findings")}</h3>
                   <span className="count">{data.Alerts.length}</span>
                 </div>
                 <div className="alerts">
@@ -1101,7 +1164,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                     </button>
                   ))}
                   {!data.Alerts.length && (
-                    <p className="empty">当前窗口没有规则命中</p>
+                    <p className="empty">{t("noAlerts")}</p>
                   )}
                 </div>
               </section>
@@ -1111,26 +1174,27 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         ) : updated && !error ? (
           <section className="panel start">
             <div className="pulse">⌁</div>
-            <h2>当前时间窗口没有会议</h2>
+            <h2>{t("empty")}</h2>
             <p>
-              {end
-                ? "当前查看固定时间段。"
-                : "会议列表只统计所选时间内的记录，较早的会议会移出列表。"}
-              可以扩大范围查看历史记录。
+              {end ? t("fixed") : t("rolling")}
+              {t("widen")}
             </p>
             <div className="history-ranges">
               {[60, 120, 360, 1440]
                 .filter((n) => !!end || n > mins)
                 .map((n) => (
                   <button key={n} onClick={() => showRecent(n)}>
-                    查看近 {n / 60} 小时
+                    {n === 60
+                      ? t("showHour")
+                      : t("showHours", { count: n / 60 })}
                   </button>
                 ))}
             </div>
             {lab && (
               <p>
-                网络实验室的隔离实验请在 <a href="/lab/">实验室运行历史</a>{" "}
-                查看。
+                {t("labHint")}
+                <a href="/lab/">{t("runHistory")}</a>
+                {t("labSuffix")}
               </p>
             )}
           </section>

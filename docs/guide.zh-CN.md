@@ -169,6 +169,12 @@ SDK 从 1.1.0 版本开始支持可选的 [ObserveRTC Client Monitor](https://gi
 - 每轮默认最多读取 16 条轨。超限时前 8 条用于连续检测，另 8 个名额轮询其余轨道的基础统计。单个名额时只轮询。轨道集合更换或重连后部分检测窗口会重建。按收发方向构造的统计视图并非实际 PeerConnection 数，应用应持续使用 SFU 视图做全房间流量归因。
 - 事件类型为 observertcScore、observertcIssue、observertcResolved、observertcEvent。异常进入诊断线索和 Prometheus 告警计数。这些事件不参与流量求和。仅统计能从 WebRTC 报告中观察到的现象，初次连通之前的握手失败仍需配合应用日志。
 
+## 界面语言与看板
+
+首次打开默认英文。用页头的 **English / 简体中文** 切换，保留当前报告、筛选条件和时间范围。浏览器在当前站点用 `lk.ui.language` 保存选择。同一地址下的 `/lab/` 也会读取这个选择。可以直接打开[中文界面](http://192.168.3.147:8790/?lang=zh-CN)、[英文界面](http://192.168.3.147:8790/?lang=en)或[中文演示](http://192.168.3.147:8790/?lang=zh-CN#demo)。链接参数仅指定打开时的语言。真实房间名、用户填写的显示名、SID、原始日志与 API 数据保持原样。
+
+控制台会打开对应语言的 Grafana 看板。[英文看板](http://192.168.3.147:8790/grafana/d/lk-observer/livekit-observer)和[中文看板](http://192.168.3.147:8790/grafana/d/lk-observer-zh/livekit-observer)使用相同的 8 组查询，点击看板中的语言链接可保留时间范围。Grafana 自带菜单的语言由 Grafana 管理。
+
 ## 查询和诊断
 
 房间列表中的 `Sessions` 是窗口内关联入会 ID 后的会话数。`Peers` 保留原始参与者 SID 数，`Clients` 是有客户端上报的 SID 数，`ClientJoins` 是该房间上报过的不同 `joinId` 数。没有绑定入会 ID 的 SID 各计一次。自动重连可能更换 SID，用同一 `joinId` 关联，避免把重连误算成多人。结果只代表窗口内观测到的数据，缺样时按 SID 保守计数。

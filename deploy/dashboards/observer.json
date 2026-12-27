@@ -10,7 +10,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "采集吞吐 · 条/秒",
+      "title": "Ingestion throughput · rows/s",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -26,13 +26,13 @@
         {
           "refId": "A",
           "expr": "rate(observer_rows_total[2m])",
-          "legendFormat": "已写入 · {{instance}}"
+          "legendFormat": "Written · {{instance}}"
         }
       ]
     },
     {
       "id": 2,
-      "title": "采集异常 · 次/分钟",
+      "title": "Ingestion and quality events · per minute",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -48,23 +48,23 @@
         {
           "refId": "A",
           "expr": "increase(observer_rejected_total[1m])",
-          "legendFormat": "拒收"
+          "legendFormat": "Rejected"
         },
         {
           "refId": "B",
           "expr": "increase(observer_storage_errors_total[1m])",
-          "legendFormat": "写入失败"
+          "legendFormat": "Write errors"
         },
         {
           "refId": "C",
           "expr": "increase(observer_warning_samples_total[1m])",
-          "legendFormat": "质量告警"
+          "legendFormat": "Quality warnings"
         }
       ]
     },
     {
       "id": 3,
-      "title": "SFU 上下行 · Mbps",
+      "title": "SFU traffic · Mbps",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -80,19 +80,19 @@
         {
           "refId": "A",
           "expr": "((sum by (instance) (rate(livekit_packet_bytes{direction=\"incoming\"}[1m])) * 8 / 1e6) or on (instance) (max by (instance) (livekit_participant_total) == 0)) and on (instance) (up == 1)",
-          "legendFormat": "{{instance}} · 上行"
+          "legendFormat": "{{instance}} · Upstream"
         },
         {
           "refId": "B",
           "expr": "((sum by (instance) (rate(livekit_packet_bytes{direction=\"outgoing\"}[1m])) * 8 / 1e6) or on (instance) (max by (instance) (livekit_participant_total) == 0)) and on (instance) (up == 1)",
-          "legendFormat": "{{instance}} · 下行"
+          "legendFormat": "{{instance}} · Downstream"
         }
       ],
-      "description": "按 SFU 节点分别显示。双路保护会同时连接两台 SFU，不能把两边的人数相加当作独立用户数。"
+      "description": "Each SFU is shown separately. A protected connection uses both SFUs, so summing participants across them would count people twice."
     },
     {
       "id": 4,
-      "title": "SFU 下行重传 · Mbps",
+      "title": "SFU downstream RTX · Mbps",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -108,14 +108,14 @@
         {
           "refId": "A",
           "expr": "((sum by (instance) (rate(livekit_packet_bytes{direction=\"outgoing\",transmission=\"retransmit\"}[1m])) * 8 / 1e6) or on (instance) (0 * max by (instance) (livekit_participant_total) unless on (instance) livekit_packet_bytes{direction=\"outgoing\",transmission=\"retransmit\"})) and on (instance) (up == 1)",
-          "legendFormat": "{{instance}} · 下行重传"
+          "legendFormat": "{{instance}} · Downstream RTX"
         }
       ],
-      "description": "按 SFU 节点分别显示。双路保护会同时连接两台 SFU，不能把两边的人数相加当作独立用户数。"
+      "description": "Each SFU is shown separately. A protected connection uses both SFUs, so summing participants across them would count people twice."
     },
     {
       "id": 5,
-      "title": "SFU 在线参与者",
+      "title": "SFU participants online",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -134,11 +134,11 @@
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "按 SFU 节点分别显示。双路保护会同时连接两台 SFU，不能把两边的人数相加当作独立用户数。"
+      "description": "Each SFU is shown separately. A protected connection uses both SFUs, so summing participants across them would count people twice."
     },
     {
       "id": 6,
-      "title": "SFU 活跃房间",
+      "title": "Active SFU rooms",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -157,11 +157,11 @@
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "按 SFU 节点分别显示。双路保护会同时连接两台 SFU，不能把两边的人数相加当作独立用户数。"
+      "description": "Each SFU is shown separately. A protected connection uses both SFUs, so summing participants across them would count people twice."
     },
     {
       "id": 7,
-      "title": "SFU 抓取状态 · 1 正常 / 0 失败",
+      "title": "SFU scrape status · 1 up / 0 down",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -180,11 +180,11 @@
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "每条曲线代表一个 Prometheus 抓取目标。空白表示该时间段没有相应目标的样本。"
+      "description": "Each series represents a configured Prometheus target. A gap means no samples are available for that target and time."
     },
     {
       "id": 8,
-      "title": "采集器待写入 · 条",
+      "title": "Collector pending writes · rows",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -203,7 +203,18 @@
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "采集器已校验、正在等待存储确认的记录数。终端离线队列和 SFU 上报队列单独计数。"
+      "description": "Validated rows awaiting a write acknowledgement. Client offline queues and SFU upload queues are tracked separately."
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "简体中文",
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "url": "d/lk-observer-zh/livekit-observer"
     }
   ]
 }

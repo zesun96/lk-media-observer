@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { useLanguage, translate as t } from "./i18n";
 import * as ec from "echarts/core";
 import { LineChart } from "echarts/charts";
 import {
@@ -27,7 +28,9 @@ export type Totals = {
   Samples: number;
 };
 export const time = (at: number) =>
-  new Date(at).toLocaleTimeString("zh-CN", { hour12: false });
+  new Date(at).toLocaleTimeString(document.documentElement.lang, {
+    hourCycle: "h23",
+  });
 export function Trend({
   points,
   step,
@@ -37,6 +40,7 @@ export function Trend({
   step: number;
   quality: boolean;
 }) {
+  const language = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current || !points.length) return;
@@ -99,10 +103,10 @@ export function Trend({
       },
       series: quality
         ? [
-            line("峰值 RTT", "RTT", "#5253df"),
-            line("峰值抖动", "Jitter", "#f09535"),
+            line(t("peakRTT"), "RTT", "#5253df"),
+            line(t("peakJitter"), "Jitter", "#f09535"),
           ]
-        : [line("下行", "Down", "#5253df"), line("上行", "Up", "#11a892")],
+        : [line(t("down"), "Down", "#5253df"), line(t("up"), "Up", "#11a892")],
     });
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current);
@@ -110,10 +114,10 @@ export function Trend({
       ro.disconnect();
       chart.dispose();
     };
-  }, [points, quality, step]);
+  }, [points, quality, step, language]);
   return points.length ? (
     <div className="chart" ref={ref} />
   ) : (
-    <div className="empty">此窗口没有采样记录</div>
+    <div className="empty">{t("noSamples")}</div>
   );
 }

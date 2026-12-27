@@ -286,6 +286,9 @@ h3 {
 .lower {
   padding: 12px 0;
 }
+.lower input {
+  width: 226px;
+}
 .lower > .row {
   padding: 0 18px 12px;
 }

@@ -1,0 +1,262 @@
+import { useSyncExternalStore } from "react";
+
+export type Language = "en" | "zh-CN";
+
+const languageKey = "lk.ui.language";
+
+function initialLanguage() {
+  const url = new URL(location.href);
+  const lang = url.searchParams.get("lang");
+  if (lang === "en" || lang === "zh-CN" || lang === "zh") {
+    return lang === "en" ? "en" : "zh-CN";
+  }
+  try {
+    return localStorage.getItem(languageKey) === "zh-CN" ? "zh-CN" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+let language: Language = initialLanguage();
+const listeners = new Set<() => void>();
+
+function update(value: Language) {
+  language = value;
+  document.documentElement.lang = value;
+  document.title = translate("title");
+  for (const notify of listeners) notify();
+}
+
+export function chooseLanguage(value: Language) {
+  const url = new URL(location.href);
+  if (url.searchParams.has("lang")) {
+    url.searchParams.set("lang", value);
+    history.replaceState(null, "", url);
+  }
+  try {
+    localStorage.setItem(languageKey, value);
+  } catch {
+    // A private browsing context can still switch for this document.
+  }
+  update(value);
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+export function useLanguage() {
+  return useSyncExternalStore(subscribe, () => language);
+}
+
+const messages = {
+  camera: ["Camera", "摄像头"],
+  microphone: ["Microphone", "麦克风"],
+  screenShare: ["Screen share", "屏幕共享"],
+  screenAudio: ["Screen audio", "共享音频"],
+  signaling: ["Signaling", "信令"],
+  data: ["Data", "数据"],
+  sfuMeasured: ["SFU measurements", "SFU 实测"],
+  clientSamples: ["Client samples", "客户端样本"],
+  eventsOnly: ["Events only", "仅事件"],
+  notApplicable: ["N/A", "不适用"],
+  tracks: ["Track ranking", "轨道排行"],
+  participants: ["Participants", "参与者"],
+  subscriptions: ["Subscriptions", "订阅明细"],
+  timeline: ["Event timeline", "事件时间线"],
+  eventsSearch: ["Event / name / SID / joinId", "事件 / 显示名 / SID / joinId"],
+  mediaSearch: ["Name, SID, track or source", "搜索显示名、SID、轨道或来源"],
+  byDown: ["Most downloaded", "下行优先"],
+  byUp: ["Most uploaded", "上行优先"],
+  byRTX: ["Most retransmitted", "重传优先"],
+  byRTT: ["Highest RTT", "延迟优先"],
+  connectionFilter: ["WebRTC connection", "WebRTC 连接"],
+  allConnections: ["All connections ({count})", "全部 {count} 个连接"],
+  up: ["Upstream", "上行"],
+  down: ["Downstream", "下行"],
+  both: ["Bidirectional", "双向"],
+  traceSummary: [
+    "Calls and state changes {total} · Failures {failed} · ICE restarts {restarts}",
+    "{total} 条调用与状态记录 · {failed} 条失败记录 · {restarts} 次 ICE 重启",
+  ],
+  traceEmpty: [
+    "No rtcStats events in this window. Include the join time and check that tracing started before the client connected.",
+    "当前时间段没有 rtcStats 连接事件。请将查询范围扩至入会时刻，并确认客户端在连接前已启用追踪。",
+  ],
+  scoreSummary: [
+    "Participants {peers} · Issues {issues} · Recoveries {resolved}",
+    "{peers} 个参与者 · {issues} 次异常 · {resolved} 次恢复",
+  ],
+  minScore: ["Lowest score in this window", "窗口最低参考分"],
+  scoreEmpty: [
+    "No ObserveRTC scores or events in this window. Include the media session and check that client diagnostics were enabled.",
+    "当前时间段没有 ObserveRTC 评分或事件。请确认查询范围覆盖了音视频采样时段，且客户端已启用诊断。",
+  ],
+  displayName: ["Display name", "显示名"],
+  participantSID: ["Participant SID", "参与者 SID"],
+  trackSID: ["Track SID", "轨道 SID"],
+  source: ["Source", "来源"],
+  publisher: ["Publisher", "发布者"],
+  tracksReceived: ["Tracks received", "接收轨数"],
+  subscribers: ["Subscribers", "接收人数"],
+  downShare: ["Downstream share", "下行占比"],
+  rtx: ["Retransmitted", "重传"],
+  peakRTT: ["Peak RTT", "峰值 RTT"],
+  peakJitter: ["Peak jitter", "峰值抖动"],
+  direction: ["Direction", "方向"],
+  track: ["Track", "轨道"],
+  traffic: ["Traffic", "流量"],
+  rtxPadding: ["RTX / padding", "重传 / 填充"],
+  estLoss: ["Est. loss", "丢包估计"],
+  rttJitter: ["RTT / jitter (ms)", "RTT / 抖动 ms"],
+  layers: ["Bytes by layer / video", "视频层字节 / 画面"],
+  publish: ["Publish", "发布"],
+  receive: ["Receive", "接收"],
+  timeOrder: ["Time ↓", "时间 ↓"],
+  connection: ["Connection", "连接"],
+  event: ["Event", "事件"],
+  reason: ["Reason / track", "原因 / 轨道"],
+  elapsed: ["Duration", "耗时"],
+  recoveryTime: ["Recovery time", "恢复耗时"],
+  version: ["Platform / version", "平台 / 版本"],
+  joinId: ["Join ID", "入会 ID"],
+  client: ["Client", "客户端"],
+  issue: ["Issue", "异常"],
+  recovered: ["Recovered", "恢复"],
+  score: ["Score", "参考分"],
+  pathEvent: ["Connection event", "链路事件"],
+  noMatch: ["No matching records", "没有匹配记录"],
+  total: ["Total {count}", "共 {count} 条"],
+  prev: ["Previous", "上一页"],
+  next: ["Next", "下一页"],
+  auth: ["Enter the console key", "请填写控制台密钥"],
+  queryError: ["Query failed · HTTP {status}", "查询失败 · HTTP {status}"],
+  noTrace: [
+    "No samples for this participant. Change the time window or select another participant.",
+    "所选窗口缺少该参与者的记录，请更换时间或选择其他参与者。",
+  ],
+  exportError: [
+    "Trace export failed · HTTP {status}",
+    "网络现场导出失败 · HTTP {status}",
+  ],
+  partialTrace: [
+    "Incomplete trace. Select a shorter time window and try again.",
+    "现场记录不完整，请缩小时间范围后重试。",
+  ],
+  requestError: [
+    "Request failed. Check your connection and try again.",
+    "请求失败，请检查网络连接后重试。",
+  ],
+  roomList: ["Meetings", "会议列表"],
+  roomHint: [
+    "Only reported rooms appear here. For isolated tests, see ",
+    "仅统计上报的房间。隔离实验请查看",
+  ],
+  labHistory: ["lab history", "实验室历史"],
+  searchRooms: ["Search rooms or nodes", "搜索房间或节点"],
+  roomTraffic: [
+    "Joins {joins} · {bytes} down",
+    "{joins} 次入会 · {bytes} 下行",
+  ],
+  grafana: ["Grafana metrics ↗", "Grafana 节点监控 ↗"],
+  console: ["Meeting monitor", "会议观测"],
+  simulated: ["Demo data", "模拟数据"],
+  historical: ["Historical", "历史窗口"],
+  refreshing: ["Auto-refresh", "自动刷新"],
+  loading: ["Loading…", "正在查询"],
+  lab: ["Network lab ↗", "网络实验室 ↗"],
+  endTime: ["End time", "结束时间"],
+  now: ["Back to now", "回到现在"],
+  range: ["Time range", "查询范围"],
+  testWindow: ["Test window · {seconds} s", "测试窗口 · {seconds} 秒"],
+  minutes: ["Last {count} min", "近 {count} 分钟"],
+  hour: ["Last hour", "近 1 小时"],
+  hours: ["Last {count} hours", "近 {count} 小时"],
+  resume: ["Resume", "继续"],
+  pause: ["Pause", "暂停"],
+  refresh: ["Refresh", "刷新"],
+  login: ["Sign in", "登录"],
+  unknownNode: ["No associated node", "未关联节点"],
+  statsSource: ["Data source", "统计来源"],
+  auto: ["Auto · prefer SFU", "自动 · 优先 SFU"],
+  sfuOnly: ["SFU only", "仅 SFU"],
+  clientOnly: ["Client only", "仅客户端"],
+  export: ["↓ Export diagnostics", "↓ 导出诊断报告"],
+  networkTrace: ["Network trace", "网络现场"],
+  incident: ["Incident time", "选择故障时间"],
+  latestIncident: ["Latest incident", "自动定位最近异常"],
+  endOfMeeting: ["End of meeting window", "会议窗口末尾"],
+  traceSpan: ["Trace duration", "现场时长"],
+  lastSec: ["Last {seconds} s", "末尾 {seconds} 秒"],
+  beforeAfter: [
+    "{before} s before / {after} s after",
+    "前 {before} / 后 {after} 秒",
+  ],
+  clipped: ["Within the selected time window", "限当前查询窗口"],
+  exportTrace: ["Export trace", "导出网络现场"],
+  retest: ["Retest in lab ↗", "在实验室重测 ↗"],
+  partial: [
+    "Some records exceed query or retention limits. Shorten the time window to see more detail.",
+    "记录超出查询或留存上限，请缩短时间窗口。当前结果不完整。",
+  ],
+  sessions: ["Join sessions", "入会会话"],
+  joinSummary: [
+    "SIDs {sids} · Client joins {joins}",
+    "{sids} 个 SID · 客户端 {joins} 次入会",
+  ],
+  downTotal: ["Total downstream", "累计下行"],
+  rtxRatio: ["RTX share", "重传占比"],
+  upTotal: ["Total upstream", "累计上行"],
+  samples: ["Samples", "统计样本"],
+  reconnects: ["Reconnect events", "重连记录"],
+  trends: ["Meeting trends", "会议趋势"],
+  quality: ["Quality", "质量"],
+  filterBy: ["Participant", "筛选参与者"],
+  bucket: [
+    "{seconds} s intervals · Totals exclude missing samples",
+    "按 {seconds} 秒分桶 · 采样缺失不计入总量",
+  ],
+  findings: ["Diagnostic findings", "诊断线索"],
+  noAlerts: ["No rules triggered in this window", "当前窗口没有规则命中"],
+  empty: ["No meetings in this time window", "当前时间窗口没有会议"],
+  fixed: ["You are viewing a fixed time window. ", "当前查看固定时间段。"],
+  rolling: [
+    "Meetings disappear from the list as they leave the selected window. ",
+    "会议列表只统计所选时间内的记录，较早的会议会移出列表。",
+  ],
+  widen: [
+    "Choose a wider time range to view older records.",
+    "可以扩大范围查看历史记录。",
+  ],
+  showHour: ["View last hour", "查看近 1 小时"],
+  showHours: ["View last {count} hours", "查看近 {count} 小时"],
+  labHint: ["Find isolated experiments in ", "网络实验室的隔离实验请在 "],
+  runHistory: ["lab run history", "实验室运行历史"],
+  labSuffix: [".", " 查看。"],
+  period: [".", "。"],
+  noSamples: ["No samples in this time window", "此窗口没有采样记录"],
+  language: ["Language", "语言"],
+  title: ["Observer · LiveKit meeting monitor", "Observer · LiveKit 会议观测"],
+} as const;
+export type Message = keyof typeof messages;
+export function translate(
+  key: Message,
+  args: Record<string, number | string> = {},
+) {
+  const template = messages[key][language === "en" ? 0 : 1];
+  return template.replace(/\{(\w+)\}/g, (_, name: string) =>
+    String(args[name]),
+  );
+}
+
+window.addEventListener("storage", (event) => {
+  if (
+    event.key === languageKey &&
+    !new URLSearchParams(location.search).has("lang")
+  )
+    update(event.newValue === "zh-CN" ? "zh-CN" : "en");
+});
+update(language);

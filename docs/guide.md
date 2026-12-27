@@ -106,6 +106,12 @@ Cleared storage, interrupted writes, capacity limits and prolonged disconnection
 
 The collector's `/metrics` reports accepted rows, rejected requests, storage errors and warnings. The `observer_pending_rows` gauge counts validated rows in outstanding database inserts, including all sessions on that collector. Device queues and upstream buffers are measured separately.
 
+## Language and dashboards
+
+The console opens in English on first use, regardless of browser locale. Choose **简体中文** or **English** in the header. The browser remembers the choice for this origin under `lk.ui.language`. The lab shares it when served at `/lab/`. Open `/?lang=zh-CN`, `/?lang=en` or `/?lang=zh-CN#demo` to override a link without changing the saved preference. Switching languages keeps the current report and filters. Names from real calls, SIDs, log entries and API data stay as recorded.
+
+The Grafana link follows the console language. The two provisioned dashboards use UIDs `lk-observer` and `lk-observer-zh`. Use the language link on either dashboard to switch while keeping the time range. Grafana controls follow Grafana's own locale settings.
+
 ## Read a report
 
 The normal console opens real data. Use the [demo route](http://127.0.0.1:8790/#demo) on the same host to inspect simulated meetings. Remove the hash to return to real data. The standalone `-demo` process serves fixtures only.
@@ -134,6 +140,9 @@ See [the server entry point](../cmd/observer/main.go), [wire format](../internal
 go test ./...
 go vet ./...
 npm test
+node tests/dashboards.cjs
 ```
+
+Set `OBSERVER_URL` to the console origin to also check both dashboards and their time links in Chrome with the local Playwright installation.
 
 On Windows, [the integration script](../tests/livekit.ps1) runs against local binaries. Add `-Browser` to exercise synthetic video, connection tracing and offline replay with Chrome.

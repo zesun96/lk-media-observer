@@ -10,6 +10,46 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (e) => problems.push(String(e)));
     page.setDefaultTimeout(8000);
     const url = process.env.OBSERVER_URL || "http://127.0.0.1:8790";
+    await page.goto(url + "/#demo");
+    await page.getByRole("heading", { name: "Product all-hands" }).waitFor();
+    const language = page.locator("select.language");
+    assert.equal(await language.inputValue(), "en");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.doesNotMatch(
+      await page.locator(".alerts").innerText(),
+      /\p{Script=Han}/u,
+    );
+    const file = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Export diagnostics/ }).click();
+    const exported = JSON.parse(
+      await require("node:fs/promises").readFile(
+        await (await file).path(),
+        "utf8",
+      ),
+    );
+    assert.ok(exported.Alerts.length > 0);
+    assert.doesNotMatch(JSON.stringify(exported.Alerts), /\p{Script=Han}/u);
+    assert.equal(exported.Rooms[0].Name, "Product all-hands");
+    assert.ok(!("PeerNames" in exported));
+    await page.getByRole("button", { name: "Event timeline" }).click();
+    await page.getByPlaceholder(/Event .*joinId/).fill("join-demo");
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 932 });
+      await page.waitForTimeout(120);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+    }
+    await language.selectOption("zh-CN");
+    assert.equal(
+      await page.getByPlaceholder(/事件 .*joinId/).inputValue(),
+      "join-demo",
+    );
+    await page.reload();
+    await page.getByRole("heading", { name: "产品全员会议" }).waitFor();
+    assert.equal(await language.inputValue(), "zh-CN");
+    assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
     const demoButtons = page.getByRole("button", {
       name: /查看演示数据|打开 300 人会议演示|返回真实数据/,
     });
@@ -150,10 +190,15 @@ const assert = require("node:assert/strict");
       await page.goto(url + "/grafana/d/lk-observer/livekit-observer");
       await page.waitForTimeout(3800);
       console.log((await page.locator("body").innerText()).slice(0, 380));
-      assert.match(await page.locator("body").innerText(), /采集吞吐/);
+      assert.match(
+        await page.locator("body").innerText(),
+        /Ingestion throughput/,
+      );
     }
     assert.deepEqual(problems, []);
-    console.log("PASS desktop mobile timeline focus filters export");
+    console.log(
+      "PASS English and Chinese, demo route, desktop, mobile, timeline, filters, export",
+    );
   } finally {
     await browser.close();
   }
