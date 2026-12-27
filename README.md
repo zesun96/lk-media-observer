@@ -2,6 +2,10 @@
 
 Diagnose reconnects and track bandwidth in self-hosted LiveKit rooms. Correlate client and SFU events, then drill down by participant, track, or subscription.
 
+![English Observer dashboard showing a traffic spike, reconnect diagnostics and track rankings for 300 participants](docs/images/meeting-overview.png)
+
+In the demo meeting, follow the traffic spike to the tracks with the most downstream traffic.
+
 ## Quick start
 
 Requires Go 1.26 and Node.js 22.
