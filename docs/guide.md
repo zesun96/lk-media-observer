@@ -36,6 +36,8 @@ Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and 
 2. Set `OBSERVER_URL` to the collector base URL and provide `OBSERVER_INGEST_KEY` in the SFU process environment. Both are required. The exporter queues up to 8,192 records, sends batches of up to 500 every 500 ms or when full, and makes up to three attempts.
 3. For lifecycle events, configure LiveKit's `webhook.api_key` and point `webhook.urls` at the collector's `/api/webhook`. Configure the matching API credentials on the collector.
 4. For node metrics, enable `prometheus.port` on the SFU and add the reachable scrape address to `deploy/targets/livekit.json`. For example, use `[{"targets":["127.0.0.1:6789"]}]` when Prometheus and the SFU share a host network. See the [alert rules](../deploy/rules.yml).
+
+The one-hour Grafana dashboard separates collector throughput, rejections, storage errors, quality warnings and pending writes from per-SFU media counters. Check the scrape status first. Each configured target should report 1. A failed scrape reports 0. Missing history stays empty. Healthy idle SFUs can show zero participants and traffic. Media rates require two samples. A protected dual connection uses both SFUs, so participant gauges count physical connections on each node.
 5. To forward recognized events from JSON logs, build `go build -o bin/log-forward ./cmd/log-forward` and pipe the logs to `bin/log-forward` with the same observer environment variables.
 
 ## Connect clients
@@ -105,6 +107,8 @@ Cleared storage, interrupted writes, capacity limits and prolonged disconnection
 The collector's `/metrics` reports accepted rows, rejected requests, storage errors and warnings. The `observer_pending_rows` gauge counts validated rows in outstanding database inserts, including all sessions on that collector. Device queues and upstream buffers are measured separately.
 
 ## Read a report
+
+The normal console opens real data. Use the [demo route](http://127.0.0.1:8790/#demo) on the same host to inspect simulated meetings. Remove the hash to return to real data. The standalone `-demo` process serves fixtures only.
 
 Room summaries keep raw participant SIDs (`Peers`), client-observed SIDs (`Clients`) and unique client join IDs (`ClientJoins`). `Sessions` counts unique client joins plus SIDs that cannot be associated with a join. A full reconnect may change the SID without starting a new join. The QA operator can deep-link to a room with `room`, `from` and `until` in Unix milliseconds.
 

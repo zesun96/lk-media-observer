@@ -10,9 +10,55 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (e) => problems.push(String(e)));
     page.setDefaultTimeout(8000);
     const url = process.env.OBSERVER_URL || "http://127.0.0.1:8790";
+    const demoButtons = page.getByRole("button", {
+      name: /查看演示数据|打开 300 人会议演示|返回真实数据/,
+    });
+    if (!(await (await page.request.get(url + "/healthz")).json()).demo) {
+      const empty = url + "/?from=1609459200000&until=1609459260000";
+      const emptyHeading = page.getByRole("heading", {
+        name: "当前时间窗口没有会议",
+      });
+      await page.goto(empty);
+      await emptyHeading.waitFor();
+      assert.equal(await demoButtons.count(), 0);
+      await page.goto(url + "/");
+      const live = page.locator(".badge:not(.demo)");
+      const liveResponse = () =>
+        page.waitForResponse((r) => {
+          const u = new URL(r.url());
+          return (
+            u.pathname === "/api/report" &&
+            u.searchParams.get("demo") === "0" &&
+            u.searchParams.get("room") === "" &&
+            r.ok()
+          );
+        });
+      await live.waitFor();
+      await page.evaluate(() => {
+        location.hash = "demo";
+      });
+      await page.locator(".badge.demo").waitFor();
+      await page.getByText("产品全员会议").last().waitFor();
+      assert.equal(await demoButtons.count(), 0);
+      await Promise.all([liveResponse(), page.goBack()]);
+      await live.waitFor();
+      assert.equal(await page.locator(".badge.demo").count(), 0);
+      assert.equal(await page.getByText("产品全员会议").count(), 0);
+      await page.goForward();
+      await page.getByText("产品全员会议").last().waitFor();
+      await Promise.all([
+        liveResponse(),
+        page.evaluate(() => {
+          location.hash = "";
+        }),
+      ]);
+      await live.waitFor();
+      assert.equal(await demoButtons.count(), 0);
+    }
     await page.goto(url + "/#demo");
     await page.getByText("产品全员会议").last().waitFor();
     await page.locator("canvas").first().waitFor();
+    assert.equal(await demoButtons.count(), 0);
     await page.waitForTimeout(450);
     await page.screenshot({ path: ".tmp/desktop.png" });
     await page.getByText("质量", { exact: true }).click();
@@ -21,9 +67,9 @@ const assert = require("node:assert/strict");
       .locator("td")
       .getByText("reconnected", { exact: true })
       .waitFor();
-    await page.getByPlaceholder("事件 / SID / joinId").fill("join-demo");
+    await page.getByPlaceholder(/事件 .*joinId/).fill("join-demo");
     await page.locator("tbody button").first().click();
-    await page.getByText("筛选参与者 PA_0017 ×").waitFor();
+    await page.getByText(/筛选参与者 .*PA_0017 ×/).waitFor();
     await page.getByText("订阅明细", { exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByText("导出诊断报告", { exact: false }).click();
@@ -47,7 +93,7 @@ const assert = require("node:assert/strict");
       );
       await connection.selectOption({ index: 1 });
       const selected = await connection.inputValue();
-      const search = page.getByPlaceholder("事件 / SID / joinId");
+      const search = page.getByPlaceholder(/事件 .*joinId/);
       await search.fill("onconnectionstatechange");
       await page
         .locator("tbody")
@@ -74,11 +120,9 @@ const assert = require("node:assert/strict");
       await summary.waitFor();
       assert.match(await summary.innerText(), /2 个参与者/);
       assert.match(await summary.innerText(), /4\.3 \/ 5/);
-      await page
-        .getByPlaceholder("事件 / SID / joinId")
-        .fill("ice-path-changed");
+      await page.getByPlaceholder(/事件 .*joinId/).fill("ice-path-changed");
       assert.equal(await page.locator("tbody tr").count(), 2);
-      await page.getByPlaceholder("事件 / SID / joinId").fill("");
+      await page.getByPlaceholder(/事件 .*joinId/).fill("");
       await page.locator("tbody button").first().click();
       await page
         .locator(".rtc-summary")
@@ -95,7 +139,7 @@ const assert = require("node:assert/strict");
         .first()
         .waitFor();
       await page.getByText("事件时间线", { exact: true }).click();
-      await page.getByPlaceholder("事件 / SID / joinId").fill("udp");
+      await page.getByPlaceholder(/事件 .*joinId/).fill("udp");
       await page
         .locator("tbody")
         .getByText("ice", { exact: true })

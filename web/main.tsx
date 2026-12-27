@@ -342,7 +342,7 @@ function Table({
               </span>
             </>
           ) : (
-            "当前窗口没有 rtcStats 记录。请在入会前启用连接追踪。"
+            "当前时间段没有 rtcStats 连接事件。请将查询范围扩至入会时刻，并确认客户端在连接前已启用追踪。"
           )}
         </div>
       )}
@@ -367,7 +367,7 @@ function Table({
               )}
             </>
           ) : (
-            "此窗口没有 ObserveRTC 记录。请在客户端启用诊断插件。"
+            "当前时间段没有 ObserveRTC 评分或事件。请确认查询范围覆盖了音视频采样时段，且客户端已启用诊断。"
           )}
         </div>
       )}
@@ -595,7 +595,21 @@ function dateInput(timestamp: number) {
 }
 const minuteRanges = [5, 15, 30, 60, 120, 360, 1440];
 const defaultMinutes = 60;
-function App() {
+function subscribeToRoute(update: () => void) {
+  window.addEventListener("hashchange", update);
+  return () => window.removeEventListener("hashchange", update);
+}
+
+function ConsoleRoute() {
+  const demo = React.useSyncExternalStore(
+    subscribeToRoute,
+    () => location.hash === "#demo",
+  );
+  // Reset the selected room and cancel outstanding requests when switching modes.
+  return <App key={demo ? "demo" : "live"} demoRoute={demo} />;
+}
+
+function App({ demoRoute }: { demoRoute: boolean }) {
   const initial = useMemo(() => new URLSearchParams(location.search), []);
   const [windowStart, setWindowStart] = useState(() => {
     const from = Number(initial.get("from")),
@@ -631,7 +645,7 @@ function App() {
   const [key, login] = useState(""),
     [error, fail] = useState(""),
     [quality, mode] = useState(false),
-    [demo, preview] = useState(location.hash === "#demo");
+    [demo, preview] = useState(demoRoute);
   const [mins, range] = useState(() => {
       const n = Number(initial.get("minutes"));
       return minuteRanges.includes(n) ? n : defaultMinutes;
@@ -791,17 +805,6 @@ function App() {
       ),
     [filter, rooms],
   );
-  const swap = () => {
-    history.replaceState(null, "", demo ? "/" : "/#demo");
-    preview(!demo);
-    select("");
-    setSource("");
-    focus("");
-    showRecent(defaultMinutes);
-    setData(undefined);
-    setRooms([]);
-    stamp(0);
-  };
   return (
     <main>
       <aside>
@@ -858,9 +861,6 @@ function App() {
             Grafana 节点监控 ↗
           </a>
         )}
-        <button className="toggle" onClick={swap}>
-          {demo ? "← 返回真实数据" : "查看演示数据 →"}
-        </button>
         <small>LiveKit Media Observer · 1.0</small>
       </aside>
       <article>
@@ -1133,13 +1133,10 @@ function App() {
                 查看。
               </p>
             )}
-            <button onClick={swap}>
-              {demo ? "返回真实数据" : "打开 300 人会议演示 →"}
-            </button>
           </section>
         ) : null}
       </article>
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<ConsoleRoute />);

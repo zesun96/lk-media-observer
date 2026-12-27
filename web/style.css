@@ -90,8 +90,7 @@ aside input::placeholder {
   flex: 1;
   overflow: auto;
 }
-.rooms button,
-.toggle {
+.rooms button {
   background: none;
   color: #dce2f5;
   text-align: left;
@@ -107,8 +106,7 @@ aside input::placeholder {
   font-size: 14px;
   word-break: break-all;
 }
-.rooms button:hover,
-.toggle:hover {
+.rooms button:hover {
   background: #242f4d;
   color: white;
 }
@@ -118,10 +116,6 @@ aside input::placeholder {
 }
 .active small {
   color: #d7dafa;
-}
-.toggle {
-  border: 1px solid #374465;
-  text-align: center;
 }
 article {
   padding: 0 30px 42px;
@@ -471,12 +465,6 @@ footer {
   aside > small,
   .sideHead {
     display: none;
-  }
-  .toggle {
-    grid-row: 1;
-    grid-column: 2;
-    margin: 0;
-    padding: 7px;
   }
   aside > input {
     grid-column: 1/-1;
