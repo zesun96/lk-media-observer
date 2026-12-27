@@ -15,12 +15,12 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 	q.Step = max(5000, ((q.To-q.From)/160+4999)/5000*5000)
 	out := Report{
 		From: q.From, To: q.To, Step: q.Step,
-		Rooms: []*summary{}, Events: []telemetry.Row{},
+		Rooms: []*summary{}, Events: []telemetry.Row{}, PeerNames: map[string]string{},
 		Edges: []*edge{}, Points: []*point{}, Alerts: []alert{},
 	}
 	groups := map[string]*group{}
 	streams := map[string]*details{}
-	publishers := map[string]string{}
+	people := newDirectory()
 	var events []telemetry.Row
 
 	partial, err := db.Scan(ctx, q, func(e store.Record) {
@@ -28,6 +28,12 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 			if d := streams[e.Origin]; d != nil {
 				d.add(e, out.Step)
 			}
+			return
+		}
+		if q.Room != "" && e.Room == q.Room {
+			people.observe(e.Row)
+		}
+		if e.ContextOnly {
 			return
 		}
 		g := groups[e.Room]
@@ -61,14 +67,12 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 				}
 			}
 		}
-		if q.Room != "" && e.Track != "" && e.Publisher != "" {
-			publishers[e.Track] = e.Publisher
-		}
 		if e.Kind != "sample" {
 			if e.Kind == "participant_resumed" {
 				g.resumes++
 			}
 			if q.Room != "" {
+				e.PeerName = "" // Return names once per SID, outside the event payload.
 				events = append(events, e.Row)
 			}
 			if e.Kind == "reconnecting" || e.Kind == "signalReconnecting" {
@@ -138,12 +142,14 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 	if g == nil {
 		return out, nil
 	}
+	for sid := range g.peers {
+		people.attach(&out, sid)
+	}
 	d := streams[g.Origin]
 	if d != nil {
 		for _, x := range d.edges {
-			if x.Publisher == "" {
-				x.Publisher = publishers[x.Track]
-			}
+			x.Publisher = people.owners[x.Track].value
+			people.attach(&out, x.Publisher)
 			out.Edges = append(out.Edges, x)
 		}
 		sort.Slice(out.Edges, func(i, j int) bool { return out.Edges[i].Down+out.Edges[i].Up > out.Edges[j].Down+out.Edges[j].Up })

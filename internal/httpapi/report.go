@@ -31,7 +31,7 @@ func (a *server) report(w http.ResponseWriter, r *http.Request) {
 	}
 	from, err := strconv.ParseInt(p.Get("from"), 10, 64)
 	if err != nil {
-		from = to - 900000
+		from = to - time.Hour.Milliseconds()
 	}
 	if from <= 0 || to <= from || to-from > 86400000 {
 		http.Error(w, "range must be within one day", 400)

@@ -30,6 +30,8 @@ export type Diagnostics = {
   close: () => void;
 };
 export type Options = DeliveryOptions & {
+  /** Include the local LiveKit display name on join and changes. Off by default. */
+  includeParticipantName?: boolean;
   recorder?: RecorderOptions;
   trace?: TraceAdapter;
   diagnostics?: (emit: (kind: string, fields: object) => void) => Diagnostics;
@@ -128,6 +130,10 @@ export function observeRoom(room: Room, opts: Options) {
   } catch (e) {
     opts.onError?.(e);
   }
+  const displayName = (name = room.localParticipant.name) => {
+    if (!opts.includeParticipantName || !name?.trim()) return {};
+    return { peerName: Array.from(name.trim()).slice(0, 96).join("") };
+  };
   const ready = async () => {
     try {
       sid = await room.getSid();
@@ -164,7 +170,7 @@ export function observeRoom(room: Room, opts: Options) {
         }
         void recording.tick();
       }
-      add("connected");
+      add("connected", displayName());
       void flush();
     } catch (e) {
       opts.onError?.(e);
@@ -175,6 +181,12 @@ export function observeRoom(room: Room, opts: Options) {
     listeners.push(() => room.off(event, fn));
   }
   listen(RoomEvent.Connected, ready);
+  if (opts.includeParticipantName) {
+    listen(RoomEvent.ParticipantNameChanged, (name, participant) => {
+      if (sid && participant === room.localParticipant)
+        add("participantNameChanged", displayName(name));
+    });
+  }
   for (const event of [RoomEvent.SignalReconnecting, RoomEvent.Reconnecting]) {
     listen(event, () => {
       if (since === undefined) {
@@ -193,6 +205,7 @@ export function observeRoom(room: Room, opts: Options) {
         recording?.capture();
       if (sid) trace?.sync();
       add(event, {
+        ...(event === RoomEvent.Reconnected ? displayName() : {}),
         duration: since === undefined ? 0 : Math.round(now() - since),
         reason: reason === undefined ? "" : String(reason),
       });

@@ -56,7 +56,7 @@ curl -fsS http://127.0.0.1:18790/healthz
 curl -fsS http://127.0.0.1:19090/api/v1/targets
 ```
 
-服务可用性与业务接入独立。下方的历史回看链接指向匿名测试会议，超过数据保留期后会显示为空。此次部署未替换业务 LiveKit 服务。控制台默认近 15 分钟，按结束时间回看，单次最长 24 小时。模拟数据隔离于生产库。未配置业务 SFU 的抓取目标前，Grafana 对应面板显示 No data。
+服务可用性与业务接入独立。下方的历史回看链接指向匿名测试会议，超过数据保留期后会显示为空。此次部署未替换业务 LiveKit 服务。控制台默认查看滚动的最近 1 小时，`?minutes=120` 切换到最近 2 小时。带 `from` 和 `until` 的回看链接固定起止时间，单次最长 24 小时。网络实验室使用独立测试 SFU，单次实验请在 `/lab/` 的「最近实验」中查看。模拟数据隔离于生产库。未配置业务 SFU 的抓取目标前，Grafana 对应面板显示 No data。
 
 ## 接入 LiveKit Server
 
@@ -74,9 +74,19 @@ export OBSERVER_URL=http://127.0.0.1:18790
 bin/livekit-observed --config /path/to/livekit.yaml
 ```
 
+## 参与者与发布者
+
+控制台按参与者 SID 关联显示名，可以搜索昵称或 SID。同名参与者分开显示。轨道发布者根据发布事件、上行样本或明确的发布者 SID 关联。查询开始时间晚于入会时刻时，可从同一房间更早的事件读取名称和轨道关系，早期流量不会计入当前窗口。缺少依据的历史显示名和发布者留空。信令和数据统计没有媒体发布者。
+
+显示名默认关闭。开启前请告知参与者，建议使用测试昵称，限制数据库、上报队列和查询接口的访问权限。
+
+- 使用本版本构建采集版 SFU，在 SFU 设置 `OBSERVER_PARTICIPANT_NAMES=1`。如需从已签名的 Webhook 读入显示名，在采集器上设置同一选项。
+- 客户端 1.5.0 起可独立设置 `observeRoom` 的 `includeParticipantName: true`，只随连接、重连成功及改名事件发送本人的显示名。不会用登录标识代替昵称。
+- 房间报告接口通过 `PeerNames` 返回 SID 与昵称的映射。控制台导出的诊断 JSON 省略该映射。已有 ClickHouse 表启动时增加 `peerName` 列，不回填历史记录。
+
 ## Web 和 React Native
 
-安装本仓库的 `bin/lk-media-observer-client-1.4.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
+安装本仓库的 `bin/lk-media-observer-client-1.5.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
 
 ```ts
 import { observeRoom, replayPending } from '@lk-media-observer/client'

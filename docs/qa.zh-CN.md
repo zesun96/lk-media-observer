@@ -6,7 +6,7 @@
 
 ## 准备
 
-1. 从本项目运行 `npm run sdk`，创建 `bin` 目录并执行 `npm pack ./sdk --pack-destination bin`。在应用中安装 `bin/lk-media-observer-client-1.4.0.tgz`，使用兼容的 `livekit-client`。
+1. 从本项目运行 `npm run sdk`，创建 `bin` 目录并执行 `npm pack ./sdk --pack-destination bin`。在应用中安装 `bin/lk-media-observer-client-1.5.0.tgz`，使用兼容的 `livekit-client`。
 2. 管理员在[测试管理](https://192.168.3.147:9443/admin)签发与目标房间、身份、模式和截止时间绑定的一次性邀请。个人设备只需要本人的邀请。需要单向接收时请选择订阅端，双向通话的路径校验需要本人也发布媒体。
 3. 测试设备应信任已核验的 QA 服务证书。Web 应用与 QA 门户同源，原生应用使用 HTTPS、WSS 和受限会话票据。用 WireGuard 模式时在 App 中登录后、入会前调用 `await qa.deviceProfile()`，把返回的配置安全交给设备的 WireGuard 客户端并启用。每次请求会轮换这台设备的配置，请勿打印私钥。普通 Web 测试页也能在登录后生成专网配置。每个邀请只能兑换一次。实验室有默认合成视频测试页，无需改造产品也能测试。
 4. 实例只服务一个已登录身份和一间活动会议。`session` 是敏感凭据，如需跨进程恢复应置于应用安全存储，不得放入日志、网址、离线上报队列或构建产物。

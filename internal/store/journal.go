@@ -135,6 +135,10 @@ func (j *journal) Scan(ctx context.Context, q Query, fn func(Record)) (bool, err
 		if !q.Replay && e.Kind == "networkTrace" {
 			continue
 		}
+		if q.Room != "" && e.Room == q.Room && !q.Replay && e.At < q.From && (e.PeerName != "" ||
+			e.Track != "" && (e.Kind == "track_published" || e.Kind == "sample" && e.Dir == "up" || e.Kind != "sample" && e.Publisher != "")) {
+			fn(Record{Row: e, ContextOnly: true})
+		}
 		if e.At >= q.From && e.At < q.To && (q.Room == "" || q.Room == e.Room) {
 			fn(Record{Row: e})
 		}

@@ -30,7 +30,7 @@ func New() store.Store {
 		}
 		for i := 0; i < []int{300, 42, 8}[n]; i++ {
 			peer := fmt.Sprintf("PA_%04d", i)
-			add(telemetry.Row{At: end - 600000, Peer: peer, Kind: "participant_joined"})
+			add(telemetry.Row{At: end - 600000, Peer: peer, PeerName: fmt.Sprintf("参会者 %03d", i+1), Kind: "participant_joined"})
 			for t := 0; t < 120; t++ {
 				at := end - int64(119-t)*5000
 				bytes := int64(280000 + 38000*math.Sin(float64(t)/7) + float64(i%9)*8000)

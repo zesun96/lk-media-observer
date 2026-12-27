@@ -17,7 +17,7 @@
 
 ## 开启可选的故障前后采样
 
-按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.4.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
+按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.5.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
 
 ```ts
 const watcher = observeRoom(room, {

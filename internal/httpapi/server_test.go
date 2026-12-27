@@ -37,13 +37,28 @@ func TestAccessAndTokens(t *testing.T) {
 	}
 	call("/api/webhook", "bad", map[string]string{}, 401)
 	call("/api/report", "", nil, 401)
-	call("/api/report", "console-key", nil, 200)
+	var initial struct{ From, To int64 }
+	if err := json.Unmarshal(call("/api/report", "console-key", nil, 200).Body.Bytes(), &initial); err != nil || initial.To-initial.From != time.Hour.Milliseconds() {
+		t.Fatal(err, initial)
+	}
 	s := scope{"RM", "PA", "J", 0}
 	call("/api/token", "", s, 401)
 	var token struct{ Token string }
 	json.Unmarshal(call("/api/token", cfg.IngestKey, s, 200).Body.Bytes(), &token)
 	rows := []telemetry.Row{{ID: "1", At: time.Now().UnixMilli(), Room: "RM", Peer: "PA", JoinID: "J", Kind: "connected", Origin: "client"}}
+	rows[0].Name = "invalid-room-override"
+	rows[0].PeerName = "Test name"
 	call("/api/ingest", token.Token, rows, 204)
+	var participants struct {
+		Rooms     []struct{ Name string }
+		PeerNames map[string]string
+	}
+	if err := json.Unmarshal(call("/api/report?room=RM", "console-key", nil, 200).Body.Bytes(), &participants); err != nil || len(participants.Rooms) != 1 || participants.Rooms[0].Name != "" || participants.PeerNames["PA"] != "Test name" {
+		t.Fatal(err, participants)
+	}
+	rows[0].Peer = "another"
+	call("/api/ingest", token.Token, rows, 403)
+	rows[0].Peer = "PA"
 	rows[0].Origin = "sfu"
 	call("/api/ingest", token.Token, rows, 403)
 	rows[0].Origin = "client"

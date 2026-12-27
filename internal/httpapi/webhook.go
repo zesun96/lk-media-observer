@@ -28,6 +28,9 @@ func (a *server) webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e := telemetry.Row{ID: "wh-" + ev.GetId(), At: ev.GetCreatedAt() * 1000, Room: room.GetSid(), Name: room.GetName(), Peer: p.GetSid(), Track: t.GetSid(), Kind: ev.GetEvent(), Origin: "webhook"}
+	if a.cfg.ParticipantNames {
+		e.PeerName = p.GetName()
+	}
 	if t != nil {
 		e.Source = strings.ToLower(t.GetSource().String())
 		e.Publisher = e.Peer

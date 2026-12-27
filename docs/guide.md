@@ -108,9 +108,19 @@ The collector's `/metrics` reports accepted rows, rejected requests, storage err
 
 Room summaries keep raw participant SIDs (`Peers`), client-observed SIDs (`Clients`) and unique client join IDs (`ClientJoins`). `Sessions` counts unique client joins plus SIDs that cannot be associated with a join. A full reconnect may change the SID without starting a new join. The QA operator can deep-link to a room with `room`, `from` and `until` in Unix milliseconds.
 
-Query `GET /api/report?room=RM_x&peer=PA_y&from=...&to=...&origin=client` with the admin bearer token when configured. Times are Unix milliseconds. The start is inclusive and the end exclusive. The default window is 15 minutes and the maximum is 24 hours.
+Query `GET /api/report?room=RM_x&peer=PA_y&from=...&to=...&origin=client` with the admin bearer token when configured. Times are Unix milliseconds. The start is inclusive and the end exclusive. The default window is one rolling hour and the maximum is 24 hours. The console accepts `?minutes=120` for the last two hours. A link with `from` and `until` keeps its time range as the clock moves. Standalone network lab experiments have their own reports in `/lab/`.
 
 Omit `room` to list rooms. Omit `origin` to prefer SFU samples and fall back to client data. The participant filter narrows charts and details while totals remain room-wide. Keep SFU and client traffic separate. ClickHouse deduplicates by room, time and ID and retains records for 14 days. A partial result indicates that you should narrow the query.
+
+### Optional participant display names
+
+The room report associates display names with SIDs in `PeerNames`. The console can search for either value. Equal names remain separate people. A publisher can be identified from track publication, upstream media or an explicit publisher SID. Earlier events in the same room can provide labels for a later window without adding traffic. Missing historical names and track owners stay empty. Signaling and data counters have no media publisher.
+
+Names are disabled by default. Only enable them in sessions where the participants know they will be recorded. Use test aliases and restrict access to the operator API, database and delivery queues.
+
+- Build the instrumented SFU from this checkout. Set `OBSERVER_PARTICIPANT_NAMES=1` on the SFU for its participant events. For signed webhooks set the same option on the collector.
+- With client package 1.5.0 or newer, `includeParticipantName: true` in `observeRoom` sends the local participant's display name with connection and name-change events. This is independent of SFU and webhook settings. The collector uses the participant SID for correlation and never substitutes a login identity.
+- The console omits the name directory from downloaded diagnostic JSON. The authenticated API still returns it. Existing ClickHouse tables gain a `peerName` column at startup. No historical names are generated.
 
 ## Development
 

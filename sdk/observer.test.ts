@@ -3,6 +3,50 @@ import { test } from "node:test";
 import { Room, RoomEvent } from "livekit-client";
 import { observeRoom, delta } from "./index";
 
+test("only the local display name is captured with explicit opt-in", async (t) => {
+  const room = new Room();
+  Object.defineProperty(room.localParticipant, "sid", { value: "PA_self" });
+  Object.defineProperty(room.localParticipant, "name", { value: "Guest A" });
+  room.getSid = async () => "RM";
+  const rows: { kind: string; peerName?: string }[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, o: RequestInit) => {
+    rows.push(...JSON.parse(o.body as string));
+    return new Response(null, { status: 204 });
+  });
+  for (const enabled of [false, true]) {
+    const obs = observeRoom(room, {
+      endpoint: "http://localhost",
+      joinId: "test-" + enabled,
+      token: async () => "test",
+      ...(enabled ? { includeParticipantName: true } : {}),
+    });
+    try {
+      room.emit(RoomEvent.Connected);
+      await new Promise((r) => setTimeout(r, 0));
+      room.emit(
+        RoomEvent.ParticipantNameChanged,
+        "Other",
+        {} as typeof room.localParticipant,
+      );
+      room.emit(
+        RoomEvent.ParticipantNameChanged,
+        "Guest B",
+        room.localParticipant,
+      );
+    } finally {
+      await obs.stop();
+    }
+  }
+  assert.deepEqual(
+    rows.map((e) => [e.kind, e.peerName]),
+    [
+      ["connected", undefined],
+      ["connected", "Guest A"],
+      ["participantNameChanged", "Guest B"],
+    ],
+  );
+  await room.disconnect();
+});
 test("incremental RTP stats reset safely", () => {
   const a = { bytes: 10, lost: 1, packets: 9, timestamp: 1, nacks: 0, pli: 0 };
   const b = { ...a, bytes: 200, timestamp: 5001, packets: 50 };

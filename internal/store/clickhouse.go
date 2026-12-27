@@ -16,7 +16,7 @@ import (
 type clickhouse struct{ url, user, password string }
 
 const schema = `CREATE TABLE IF NOT EXISTS observer_events (
-id String, room String, name String, peer String, publisher String, joinId String, track String, node String, kind String, origin String, dir String, source String, reason String, platform String, version String, layers String, at Int64, duration Int64, bytes Int64, rtx Int64, padding Int64, packets Int64, lost Int64, nacks Int64, pli Int64, width Int64, height Int64, rtt Float64, jitter Float64, fps Float64
+id String, room String, name String, peer String, peerName String, publisher String, joinId String, track String, node String, kind String, origin String, dir String, source String, reason String, platform String, version String, layers String, at Int64, duration Int64, bytes Int64, rtx Int64, padding Int64, packets Int64, lost Int64, nacks Int64, pli Int64, width Int64, height Int64, rtt Float64, jitter Float64, fps Float64
 ) ENGINE=ReplacingMergeTree PARTITION BY toYYYYMMDD(fromUnixTimestamp64Milli(at))
 ORDER BY (room,at,id) TTL toDateTime(intDiv(at,1000)) + INTERVAL 14 DAY DELETE`
 
@@ -24,6 +24,15 @@ ORDER BY (room,at,id) TTL toDateTime(intDiv(at,1000)) + INTERVAL 14 DAY DELETE`
 func OpenClickHouse(ctx context.Context, endpoint, user, password string) (Store, error) {
 	c := clickhouse{url: endpoint, user: user, password: password}
 	body, err := c.run(ctx, schema, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err = body.Close(); err != nil {
+		return nil, err
+	}
+	// CREATE IF NOT EXISTS leaves existing installations untouched. Adding a
+	// String column reads as empty on old parts and requires no row rewrite.
+	body, err = c.run(ctx, "ALTER TABLE observer_events ADD COLUMN IF NOT EXISTS peerName String AFTER peer", nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +111,18 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 	params.Set("param_step", strconv.FormatInt(q.Step, 10))
 	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' ORDER BY at DESC"}
 	if q.Room != "" {
-		queries = append(queries, buckets)
+		// Look up names and publication evidence outside the chart window only
+		// for a single room. Collapse prior subscriptions to a track owner.
+		directory := `SELECT room,origin,kind,track,dir,source,
+            if(peerName!='' OR kind='track_published' OR dir='up',peer,'') AS subject,
+            argMax(peerName,tuple(at,id)) AS lastName, argMax(publisher,tuple(at,id)) AS lastPublisher,
+            max(at) AS lastAt
+            FROM observer_events FINAL WHERE room={room:String} AND at<{a:Int64}
+            AND (peerName!='' OR (track!='' AND (kind='track_published' OR (kind='sample' AND dir='up')
+              OR (kind!='sample' AND publisher!=''))))
+            GROUP BY room,origin,kind,track,dir,source,subject`
+		directory = "SELECT room,origin,kind,track,dir,source,subject AS peer,lastName AS peerName,lastPublisher AS publisher,lastAt FROM (" + directory + ")"
+		queries = append(queries, buckets, directory)
 	}
 	partial := false
 	for idx, sql := range queries {
@@ -143,6 +163,7 @@ func (c clickhouse) read(ctx context.Context, sql string, params url.Values, idx
 			record.FirstAt = e.FirstAt
 			record.Observations = e.Observations
 			record.Bucket = idx == 2
+			record.ContextOnly = idx == 3
 		}
 		if record.Layers == "{}" {
 			record.Layers = ""

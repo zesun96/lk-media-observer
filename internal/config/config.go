@@ -16,7 +16,7 @@ type Config struct {
 	Grafana                                           *url.URL
 	Lab                                               *url.URL
 	LiveKitKey, LiveKitSecret                         string
-	Demo                                              bool
+	Demo, ParticipantNames                            bool
 	JournalFile                                       string
 	ClickHouseURL, ClickHouseUser, ClickHousePassword string
 }
@@ -31,6 +31,7 @@ func env(k, fallback string) string {
 // Load applies command line overrides to environment settings and validates the listeners.
 func Load(args []string) (Config, error) {
 	cfg := Config{
+		ParticipantNames:   os.Getenv("OBSERVER_PARTICIPANT_NAMES") == "1",
 		Loopback:           os.Getenv("OBSERVER_LOOPBACK"),
 		TrustedIP:          os.Getenv("OBSERVER_TRUSTED_IP"),
 		AdminKey:           os.Getenv("OBSERVER_ADMIN_KEY"),

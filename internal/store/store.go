@@ -21,6 +21,9 @@ type Record struct {
 	telemetry.Row
 	FirstAt, Observations int64
 	Bucket                bool
+	// ContextOnly carries known room membership and track ownership from
+	// before the selected interval. It must not contribute to any totals.
+	ContextOnly bool
 }
 
 // Store persists observations and reports whether a scan was truncated.

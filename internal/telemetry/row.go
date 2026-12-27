@@ -12,6 +12,7 @@ type Row struct {
 	Room      string  `json:"room,omitempty"`
 	Name      string  `json:"name,omitempty"`
 	Peer      string  `json:"peer,omitempty"`
+	PeerName  string  `json:"peerName,omitempty"`
 	Publisher string  `json:"publisher,omitempty"`
 	JoinID    string  `json:"joinId,omitempty"`
 	Track     string  `json:"track,omitempty"`

@@ -30,6 +30,7 @@ type Edge = Totals & {
   PLI: number;
 };
 type Event = {
+  publisher?: string;
   source?: string;
   at: number;
   kind: string;
@@ -45,6 +46,7 @@ type Event = {
   duration?: number;
 };
 type Report = {
+  PeerNames?: Record<string, string>;
   Rooms: Room[];
   Step: number;
   Points: Totals[];
@@ -84,10 +86,21 @@ const origins: Record<string, string> = {
   client: "客户端样本",
   events: "仅事件",
 };
+// Display names are presentation metadata, not participant keys.
+function displayName(data: Report, sid?: string) {
+  const name = sid && data.PeerNames?.[sid];
+  return typeof name === "string" ? name : "";
+}
+function describe(data: Report, sid = "") {
+  const name = displayName(data, sid);
+  return name ? name + " · " + sid : sid;
+}
 const download = (r: Report) => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+    new Blob([JSON.stringify({ ...r, PeerNames: undefined }, null, 2)], {
+      type: "application/json",
+    }),
   );
   a.download = "observer-" + r.Rooms[0].Room + "-" + r.To + ".json";
   a.click();
@@ -113,7 +126,15 @@ function Table({
   const matches = (...v: (string | undefined)[]) =>
     v.join(" ").toLowerCase().includes(term.toLowerCase());
   const edges = data.Edges.filter((e) =>
-    matches(e.Peer, e.Track, e.Publisher, e.Source, label[e.Source]),
+    matches(
+      e.Peer,
+      displayName(data, e.Peer),
+      e.Track,
+      tab === 1 ? undefined : e.Publisher,
+      tab === 1 ? undefined : displayName(data, e.Publisher),
+      e.Source,
+      label[e.Source],
+    ),
   ).sort((a, b) => b[sort] - a[sort]);
   const diagnostics = data.Events.filter(
     (e) => e.origin === "client" && e.kind.startsWith("observertc"),
@@ -151,6 +172,9 @@ function Table({
         e.origin,
         e.reason,
         e.peer,
+        displayName(data, e.peer),
+        e.publisher,
+        displayName(data, e.publisher),
         e.track,
         e.joinId,
         e.dir,
@@ -183,6 +207,7 @@ function Table({
       RTX: 0,
       RTT: 0,
     };
+    if (!row.pub && x.Publisher) row.pub = x.Publisher;
     if (x.Down) row.n.add(tab === 1 ? x.Track : x.Peer);
     row.Down += x.Down;
     row.Up += x.Up;
@@ -196,11 +221,25 @@ function Table({
   const last = Math.max(0, Math.ceil(count / 12) - 1),
     pos = Math.min(page, last) * 12;
   const total = ranked.reduce((v, x) => v + x.Down, 0);
-  const link = (s: string) => (
-    <button className="link" onClick={() => setFocus(s)}>
-      {s || "—"}
-    </button>
-  );
+  const link = (sid: string, withName = true) => {
+    if (!sid) return "—";
+    const name = withName && displayName(data, sid);
+    return (
+      <button
+        className="link peer"
+        onClick={() => setFocus(sid)}
+        title={describe(data, sid)}
+      >
+        {name && <bdi>{name}</bdi>}
+        <span>{sid}</span>
+      </button>
+    );
+  };
+  const publisher = (sid: string, source: string) => {
+    if (!sid && (source === "signal" || source === "data"))
+      return <small>不适用</small>;
+    return link(sid);
+  };
   return (
     <section className="panel lower">
       <div className="row wrap">
@@ -228,10 +267,16 @@ function Table({
           ))}
         </nav>
         <div className="row wrap">
-          {focus && <button onClick={() => setFocus("")}>{focus} ×</button>}
+          {focus && (
+            <button onClick={() => setFocus("")}>
+              {describe(data, focus)} ×
+            </button>
+          )}
           <input
             placeholder={
-              tab >= 3 ? "事件 / SID / joinId" : "搜索参与者、轨道或来源"
+              tab >= 3
+                ? "事件 / 显示名 / SID / joinId"
+                : "搜索显示名、SID、轨道或来源"
             }
             value={term}
             onChange={(e) => {
@@ -277,7 +322,7 @@ function Table({
                 <option value="">全部 {pcs.size} 个连接</option>
                 {[...pcs].map(([k, e]) => (
                   <option key={k} value={k}>
-                    {e.peer} · {e.source} ·{" "}
+                    {describe(data, e.peer)} · {e.source} ·{" "}
                     {{ up: "上行", down: "下行", both: "双向" }[e.dir || ""]} ·{" "}
                     {e.joinId?.slice(0, 8)}
                   </option>
@@ -332,8 +377,9 @@ function Table({
             <thead>
               <tr>
                 {[
-                  tab ? "参与者 SID" : "轨道 SID",
-                  ...(tab ? [] : ["来源", "发布者"]),
+                  ...(tab
+                    ? ["显示名", "参与者 SID"]
+                    : ["轨道 SID", "来源", "发布者"]),
                   tab ? "接收轨数" : "接收人数",
                   "上行",
                   "下行",
@@ -348,9 +394,19 @@ function Table({
             <tbody>
               {ranked.slice(pos, pos + 12).map((e) => (
                 <tr key={e.name}>
+                  {tab === 1 && (
+                    <td>
+                      <bdi
+                        className="person-name"
+                        title={displayName(data, e.name)}
+                      >
+                        {displayName(data, e.name) || "—"}
+                      </bdi>
+                    </td>
+                  )}
                   <td>
                     {tab ? (
-                      link(e.name)
+                      link(e.name, false)
                     ) : (
                       <button
                         className="link"
@@ -367,7 +423,7 @@ function Table({
                   {!tab && (
                     <>
                       <td>{label[e.source] || e.source}</td>
-                      <td>{e.pub || "—"}</td>
+                      <td>{publisher(e.pub, e.source)}</td>
                     </>
                   )}
                   <td>{e.n.size}</td>
@@ -415,7 +471,7 @@ function Table({
                   <td>{link(e.Peer)}</td>
                   <td>{e.Dir === "up" ? "发布" : "接收"}</td>
                   <td>{e.Track}</td>
-                  <td>{e.Publisher || "—"}</td>
+                  <td>{publisher(e.Publisher, e.Source)}</td>
                   <td>{size(e.Down + e.Up)}</td>
                   <td>
                     {size(e.RTX)} / {size(e.Padding)}
@@ -537,6 +593,8 @@ function dateInput(timestamp: number) {
     .toISOString()
     .slice(0, -1);
 }
+const minuteRanges = [5, 15, 30, 60, 120, 360, 1440];
+const defaultMinutes = 60;
 function App() {
   const initial = useMemo(() => new URLSearchParams(location.search), []);
   const [windowStart, setWindowStart] = useState(() => {
@@ -574,7 +632,10 @@ function App() {
     [error, fail] = useState(""),
     [quality, mode] = useState(false),
     [demo, preview] = useState(location.hash === "#demo");
-  const [mins, range] = useState(15),
+  const [mins, range] = useState(() => {
+      const n = Number(initial.get("minutes"));
+      return minuteRanges.includes(n) ? n : defaultMinutes;
+    }),
     [end, pin] = useState(() =>
       windowStart
         ? dateInput(Number(initial.get("until")))
@@ -583,6 +644,29 @@ function App() {
     [tick, refresh] = useState(0),
     [updated, stamp] = useState(0),
     [paused, pause] = useState(false);
+  // Keep the bare console on its one-hour default. A chosen range belongs
+  // to the URL so that a refresh preserves it and a fixed lab link stays fixed.
+  useEffect(() => {
+    const url = new URL(location.href);
+    for (const key of ["minutes", "end", "from", "until"])
+      url.searchParams.delete(key);
+    if (windowStart && end) {
+      url.searchParams.set("from", String(windowStart));
+      url.searchParams.set("until", String(new Date(end).getTime()));
+    } else {
+      if (mins !== defaultMinutes)
+        url.searchParams.set("minutes", String(mins));
+      if (end) url.searchParams.set("end", end);
+    }
+    if (url.href !== location.href) history.replaceState(null, "", url);
+  }, [mins, end, windowStart]);
+  function showRecent(minutes: number) {
+    setWindowStart(0);
+    pin("");
+    pause(false);
+    range(minutes);
+    focus("");
+  }
   useEffect(() => {
     let off = false,
       timer: number;
@@ -713,7 +797,7 @@ function App() {
     select("");
     setSource("");
     focus("");
-    pin("");
+    showRecent(defaultMinutes);
     setData(undefined);
     setRooms([]);
     stamp(0);
@@ -737,6 +821,11 @@ function App() {
         <div className="sideHead">
           会议列表 <b>{rooms.length}</b>
         </div>
+        {lab && (
+          <small className="lab-note">
+            仅统计上报的房间。隔离实验请查看<a href="/lab/">实验室历史</a>。
+          </small>
+        )}
         <input
           placeholder="搜索房间或节点"
           value={filter}
@@ -810,6 +899,7 @@ function App() {
               </button>
             )}
             <select
+              aria-label="查询范围"
               value={windowStart ? 0 : mins}
               onChange={(e) => {
                 setWindowStart(0);
@@ -823,7 +913,7 @@ function App() {
                   秒
                 </option>
               )}
-              {[5, 15, 30, 60, 360, 1440].map((x) => (
+              {minuteRanges.map((x) => (
                 <option key={x} value={x}>
                   近 {x < 60 ? x + " 分钟" : x / 60 + " 小时"}
                 </option>
@@ -980,7 +1070,9 @@ function App() {
                   </div>
                 </div>
                 {peer && (
-                  <button onClick={() => focus("")}>筛选参与者 {peer} ×</button>
+                  <button onClick={() => focus("")}>
+                    筛选参与者 {describe(data, peer)} ×
+                  </button>
                 )}
                 <Trend
                   points={data.Points}
@@ -1003,7 +1095,7 @@ function App() {
                     >
                       <strong>{e.Title}</strong>
                       <small>
-                        {time(e.At)}　{e.Peer}
+                        {time(e.At)}　{describe(data, e.Peer)}
                       </small>
                       <p>{e.Evidence}</p>
                     </button>
@@ -1020,10 +1112,28 @@ function App() {
           <section className="panel start">
             <div className="pulse">⌁</div>
             <h2>当前时间窗口没有会议</h2>
-            <p>可切换时间范围，或将采集端接入当前服务。</p>
-            <code>{location.origin}/api/ingest</code>
-            <p>LiveKit Webhook 入口为 /api/webhook</p>
-            <button className="primary" onClick={swap}>
+            <p>
+              {end
+                ? "当前查看固定时间段。"
+                : "会议列表只统计所选时间内的记录，较早的会议会移出列表。"}
+              可以扩大范围查看历史记录。
+            </p>
+            <div className="history-ranges">
+              {[60, 120, 360, 1440]
+                .filter((n) => !!end || n > mins)
+                .map((n) => (
+                  <button key={n} onClick={() => showRecent(n)}>
+                    查看近 {n / 60} 小时
+                  </button>
+                ))}
+            </div>
+            {lab && (
+              <p>
+                网络实验室的隔离实验请在 <a href="/lab/">实验室运行历史</a>{" "}
+                查看。
+              </p>
+            )}
+            <button onClick={swap}>
               {demo ? "返回真实数据" : "打开 300 人会议演示 →"}
             </button>
           </section>

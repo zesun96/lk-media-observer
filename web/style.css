@@ -333,6 +333,29 @@ i {
   background: none;
   font: 13px monospace;
 }
+.link.peer {
+  display: inline-flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  line-height: 1.3;
+}
+.link.peer bdi,
+.person-name {
+  display: block;
+  font:
+    600 13px/1.5 system-ui,
+    sans-serif;
+  max-width: 15em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link.peer bdi + span {
+  color: #586683;
+  font-size: 12px;
+}
 .link:hover {
   text-decoration: underline;
 }
@@ -371,7 +394,22 @@ footer {
 .start p {
   margin: 15px 0;
 }
-.start code {
+.lab-note {
+  padding: 0 6px;
+  line-height: 1.65;
+}
+.lab-note a {
+  color: #d7dafa;
+}
+.history-ranges {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.history-ranges button,
+.start a {
   color: #4843ce;
 }
 .pulse {

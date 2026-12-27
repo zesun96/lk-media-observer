@@ -43,6 +43,9 @@ func (a *server) ingestion(w http.ResponseWriter, r *http.Request) {
 			}
 			e.Node = ""
 			e.Name = ""
+			if e.Kind != "connected" && e.Kind != "reconnected" && e.Kind != "participantNameChanged" {
+				e.PeerName = ""
+			}
 		}
 	}
 	a.save(w, r, rows)

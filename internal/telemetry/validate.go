@@ -1,6 +1,26 @@
 package telemetry
 
-import "time"
+import (
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Display names are optional and never derived from an identity or room name.
+func cleanPeerName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Bidi_Control) {
+			return -1
+		}
+		return r
+	}, name)
+	name = strings.TrimSpace(name)
+	if len(name) <= 96 {
+		return name
+	}
+	v := []rune(name)
+	return string(v[:min(len(v), 96)])
+}
 
 // Prepare fills missing IDs and timestamps. It returns the first invalid
 // record index or -1 when the whole batch can be stored.
@@ -11,6 +31,11 @@ func Prepare(rows []Row, now time.Time) int {
 	seen := make(map[string]bool, len(rows))
 	for i := range rows {
 		e := &rows[i]
+		if e.Peer == "" || e.Kind == "sample" || e.Kind == "networkTrace" || e.Origin == "log" {
+			e.PeerName = ""
+		} else if e.PeerName != "" {
+			e.PeerName = cleanPeerName(e.PeerName)
+		}
 		if e.At == 0 {
 			e.At = timestamp
 		}

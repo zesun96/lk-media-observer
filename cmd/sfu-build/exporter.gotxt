@@ -19,6 +19,7 @@ type observation map[string]any
 
 var observerURL = os.Getenv("OBSERVER_URL")
 var observerKey = os.Getenv("OBSERVER_INGEST_KEY")
+var observeNames = os.Getenv("OBSERVER_PARTICIPANT_NAMES") == "1"
 var observations = make(chan observation, 8192)
 var droppedObservations atomic.Uint64
 
@@ -44,6 +45,12 @@ func observeEvent(node string, e *livekit.AnalyticsEvent) {
 		return
 	}
 	o := observation{"at": time.Now().UnixMilli(), "kind": strings.ToLower(e.Type.String()), "room": e.RoomId, "name": e.Room.GetName(), "peer": e.ParticipantId, "track": e.TrackId, "node": node, "origin": "sfu"}
+	// Only the display name of the event's own participant belongs to this SID.
+	// A subscribed track may refer to a different publishing participant.
+	if p := e.GetParticipant(); observeNames && p.GetSid() != "" && p.GetSid() == e.ParticipantId && p.GetName() != "" {
+		name := []rune(p.GetName())
+		o["peerName"] = string(name[:min(len(name), 96)])
+	}
 	if e.Track != nil {
 		o["source"] = strings.ToLower(e.Track.Source.String())
 	}

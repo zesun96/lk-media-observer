@@ -8,7 +8,7 @@ The [QA service](qa.md) can apply the same capture to a verified live tester, ho
 
 ## Optional client recorder
 
-Install the [client package](guide.md#connect-clients) at version 1.4.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
+Install the [client package](guide.md#connect-clients) at version 1.5.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
 
 ```ts
 const watcher = observeRoom(room, {

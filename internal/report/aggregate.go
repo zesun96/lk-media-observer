@@ -70,6 +70,7 @@ type Report struct {
 	From, To, Step int64
 	Partial        bool
 	Rooms          []*summary
+	PeerNames      map[string]string
 	Edges          []*edge
 	Events         []telemetry.Row
 	Points         []*point
@@ -86,7 +87,7 @@ func (d *details) add(e store.Record, step int64) {
 		key := [3]string{e.Peer, e.Track, e.Dir}
 		x := d.edges[key]
 		if x == nil {
-			x = &edge{Peer: e.Peer, Track: e.Track, Publisher: e.Publisher, Dir: e.Dir, Source: e.Source, Platform: e.Platform}
+			x = &edge{Peer: e.Peer, Track: e.Track, Dir: e.Dir, Source: e.Source, Platform: e.Platform}
 			d.edges[key] = x
 		}
 		x.add(e)
