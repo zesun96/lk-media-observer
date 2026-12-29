@@ -57,7 +57,8 @@ func (a *server) ingestion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *server) save(w http.ResponseWriter, r *http.Request, rows []telemetry.Row) {
-	if i := telemetry.Prepare(rows, time.Now()); i >= 0 {
+	received := time.Now()
+	if i := telemetry.Prepare(rows, received); i >= 0 {
 		a.rejected.Add(1)
 		http.Error(w, "invalid record at index "+strconv.Itoa(i), 400)
 		return
@@ -82,6 +83,9 @@ func (a *server) save(w http.ResponseWriter, r *http.Request, rows []telemetry.R
 		}
 	}
 	a.accepted.Add(uint64(len(rows)))
+	// Include processing time so a slow durable write cannot bias the
+	// client's estimate of the difference between the two clocks.
+	w.Header().Set("X-Observer-Received", strconv.FormatInt(received.UnixMilli(), 10))
 	w.Header().Set("X-Observer-Time", strconv.FormatInt(time.Now().UnixMilli(), 10))
 	w.WriteHeader(204)
 }

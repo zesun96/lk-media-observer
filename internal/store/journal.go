@@ -135,7 +135,7 @@ func (j *journal) Scan(ctx context.Context, q Query, fn func(Record)) (bool, err
 		if q.Replay && e.Peer != q.Focus && !(e.Origin == "client" && joins[e.JoinID]) {
 			continue
 		}
-		if !q.Replay && e.Kind == "networkTrace" {
+		if !q.Replay && (e.Kind == "networkTrace" || e.Kind == "clockSync") {
 			continue
 		}
 		if q.Room != "" && e.Room == q.Room && !q.Replay && e.At < q.From && (e.PeerName != "" ||

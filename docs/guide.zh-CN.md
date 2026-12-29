@@ -89,7 +89,7 @@ bin/livekit-observed --config /path/to/livekit.yaml
 
 ## Web 和 React Native
 
-安装本仓库的 `bin/lk-media-observer-client-1.5.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
+安装本仓库的 `bin/lk-media-observer-client-1.7.0.tgz`。如需弱网复测，可按[现场采集与网络重测](replay.zh-CN.md)开启可选的故障前后采样。应用已安装 livekit-client。RN 仍要按照 LiveKit 的方式注册 WebRTC 全局对象。每次主动入会新建 joinId，SDK 内部自动重连时复用。客户端不持有后台管理密钥。
 
 ```ts
 import { observeRoom, replayPending } from '@lk-media-observer/client'

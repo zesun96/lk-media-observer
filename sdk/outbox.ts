@@ -281,8 +281,23 @@ export function outbox(
     }
     if (res.status !== 204)
       throw Error("Observer expected ingest ACK, HTTP " + res.status);
-    onClock?.(Number(res.headers.get("X-Observer-Time")), started, Date.now());
+    const end = Date.now();
     forget(batch);
+    // A separate admission endpoint might use a different clock. Exclude
+    // collector processing from the RTT before estimating the midpoint.
+    if (!admission && onClock) {
+      const sent = Number(res.headers.get("X-Observer-Time"));
+      const header = res.headers.get("X-Observer-Received");
+      const received = header === null ? sent : Number(header);
+      const processing = sent - received;
+      if (
+        Number.isSafeInteger(sent) && Number.isSafeInteger(received) &&
+        received > 0 && processing >= 0 && end >= started &&
+        processing <= end - started + 1
+      ) {
+        onClock(sent, Math.min(end, started + processing), end);
+      }
+    }
   }
   let sending: Promise<void> | undefined;
   async function send() {

@@ -12,6 +12,12 @@
 
 Lab 按顺序映射到 `u1` 至 `u3`，每人模拟收发，第一人作为参考。导出不包含房间和参与者标识。相同时间窗无法消除设备时钟误差。共享带宽需要根据实际拓扑手动选择。检查拟合结果后，可以打开「回归案例」固定场景、选取判定条件并重测。完整步骤见配套工程 `lk-network-lab/docs/cases.zh-CN.md`。
 
+### 可选的时钟测量
+
+客户端 1.7.0 起，在入会前配置 `reportClockSync: true`。正常媒体上报成功后，采集器返回收件与确认时间。客户端最多每 5 秒记录一个 `clockSync` 点，记录采集器时间减客户端时间，以及扣除服务端校验和写库耗时后的半个往返时间。只有发送时间的旧采集器会保留更大的不确定度。另设的入会尝试上报地址不参与估计。单独启用这个选项不需要高频录制。
+
+导出时保留原始相对时间，只在 `detail.clockMs` 和 `detail.uncertaintyMs` 中传递两项数值。误差为正时省略的时差字段表示零。导出时给窗口两端留出余量，在 Lab 勾选「以采集器时间校正客户端时钟」后重新拟合。仅对副本应用校正。事件间隔接近误差范围时仍无法断定先后，SFU 主机自身也需要同步时间。
+
 ## 先用已有数据
 
 1. 在[观测台](http://192.168.3.147:8790/)按问题发生时间查询会议，点选参与者 SID。断网补传保留原始发生时间，晚到的记录需要在原窗口回看。
@@ -23,12 +29,13 @@ Lab 按顺序映射到 `u1` 至 `u3`，每人模拟收发，第一人作为参�
 
 ## 开启可选的故障前后采样
 
-按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.5.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
+按[客户端接入步骤](guide.zh-CN.md)构建并安装 `bin/lk-media-observer-client-1.7.0.tgz`。把 `recorder` 添加到原有 `observeRoom` 配置中。`delivery` 沿用应用自己的令牌请求与离线存储。
 
 ```ts
 const watcher = observeRoom(room, {
   ...delivery,
   joinId: opaqueJoinId,
+  reportClockSync: true,
   recorder: { intervalMs: 500, beforeMs: 60000, afterMs: 30000, maxTracks: 2 },
 })
 

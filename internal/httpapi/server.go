@@ -121,7 +121,7 @@ func (a *server) handler() http.Handler {
 		if r.URL.Path == "/api/ingest" && a.cfg.Origin != "" && r.Header.Get("Origin") == a.cfg.Origin {
 			w.Header().Set("Access-Control-Allow-Origin", a.cfg.Origin)
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Expose-Headers", "X-Observer-Time")
+			w.Header().Set("Access-Control-Expose-Headers", "X-Observer-Time, X-Observer-Received")
 			w.Header().Set("Access-Control-Allow-Methods", "POST")
 			if r.Method == "OPTIONS" {
 				w.WriteHeader(204)

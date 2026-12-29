@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -52,7 +53,12 @@ func TestAccessAndTokens(t *testing.T) {
 	rows := []telemetry.Row{{ID: "1", At: time.Now().UnixMilli(), Room: "RM", Peer: "PA", JoinID: "J", Kind: "connected", Origin: "client"}}
 	rows[0].Name = "invalid-room-override"
 	rows[0].PeerName = "Test name"
-	call("/api/ingest", token.Token, rows, 204)
+	ack := call("/api/ingest", token.Token, rows, 204).Header()
+	received, err1 := strconv.ParseInt(ack.Get("X-Observer-Received"), 10, 64)
+	sent, err2 := strconv.ParseInt(ack.Get("X-Observer-Time"), 10, 64)
+	if err1 != nil || err2 != nil || received < rows[0].At || sent < received {
+		t.Fatal("collector timestamps missing or unordered")
+	}
 	var participants struct {
 		Rooms     []struct{ Name string }
 		PeerNames map[string]string

@@ -32,6 +32,37 @@ const item = (id: string, kind = "network", peer = "A"): Item => ({
   version: "test",
 });
 const ok = () => new Response(null, { status: 204 });
+test("clock estimates exclude durable writes and unrelated or inconsistent acknowledgements", async (t) => {
+  let now = 10000;
+  t.mock.method(Date, "now", () => now);
+  const times: number[][] = [];
+  const box = outbox(fixture().opts, (...args) => times.push(args));
+  let start = 11010, end = 11210;
+  t.mock.method(globalThis, "fetch", async () => {
+    now += 220;
+    const headers = new Headers({ "X-Observer-Time": String(end) });
+    if (start) headers.set("X-Observer-Received", String(start));
+    return new Response(null, { status: 204, headers });
+  });
+  box.add(item("1"));
+  await box.flush();
+  assert.deepEqual(times, [[11210, 10200, 10220]]);
+  start = 12000;
+  box.add(item("2"));
+  await box.flush();
+  start = 1;
+  box.add(item("3"));
+  await box.flush();
+  start = 0;
+  box.add({ ...item("4", "joinAttempt"), room: "", peer: "" });
+  await box.flush();
+  assert.equal(times.length, 1);
+  end = 12000;
+  box.add(item("5"));
+  await box.flush();
+  assert.deepEqual(times[1], [12000, 10880, 11100]);
+  assert.equal(box.status().pending, 0);
+});
 test("durable append before POST, rotation, invalid record isolation and independent scopes", async (t) => {
   const { disk, opts } = fixture();
   let count = 0;

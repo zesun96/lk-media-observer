@@ -125,7 +125,7 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 	params.Set("param_step", strconv.FormatInt(q.Step, 10))
 	// Keep periodic telemetry outside the event limit. At a 15 s interval
 	// 600 participants can produce 144,000 snapshots in one hour.
-	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' AND kind!='deliveryStatus' ORDER BY at DESC"}
+	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' AND kind!='clockSync' AND kind!='deliveryStatus' ORDER BY at DESC"}
 	if q.Room != "" {
 		// Look up names and publication evidence outside the chart window only
 		// for a single room. Collapse prior subscriptions to a track owner.

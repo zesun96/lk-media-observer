@@ -4,7 +4,7 @@
 
 The optional `@lk-media-observer/client/qa` adapter targets the LAN test service in the companion `lk-network-lab` project. It obtains a one-time invitation, a LiveKit join grant and scoped telemetry tokens. Continue using your own authenticated token service for production.
 
-Build the [client package](guide.md#connect-clients) and install `lk-media-observer-client-1.5.0.tgz` alongside a compatible LiveKit client. The device must trust the QA server certificate. Use the same HTTPS origin on the web. Native apps use the returned bearer session. Keep this value in secure app storage. Never include it in logs, analytics, the observation queue or a URL.
+Build the [client package](guide.md#connect-clients) and install `lk-media-observer-client-1.7.0.tgz` alongside a compatible LiveKit client. The device must trust the QA server certificate. Use the same HTTPS origin on the web. Native apps use the returned bearer session. Keep this value in secure app storage. Never include it in logs, analytics, the observation queue or a URL.
 
 The operator assigns a `runId` to each invitation batch and may enter a `build` label. Read both from the seat returned by `signIn`. Once the portal issues a join ticket, it records an attempt independently of the SFU SIDs. If setup or connection fails, the adapter attempts to report only the stage with the leave request. The operator can export the run to correlate attempts and verified bindings. If the portal cannot be reached, the outcome can be missing. Preserve application logs for that case.
 

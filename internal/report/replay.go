@@ -113,6 +113,13 @@ func replay(ctx context.Context, db store.Store, q store.Query, joins map[string
 		}
 		r := TracePoint{At: e.At - q.From, Kind: e.Kind, Origin: e.Origin, Duration: e.Duration}
 		switch e.Kind {
+		case "clockSync":
+			shift, ok := e.ClockEstimate()
+			if !ok {
+				return
+			}
+			r.Duration = 0
+			r.Detail = &Detail{Clock: shift, Uncertainty: e.Duration}
 		case "sample", "networkTrace":
 			if e.Dir != "up" && e.Dir != "down" || e.Source == "data" || e.Source == "signal" {
 				return

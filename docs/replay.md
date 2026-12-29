@@ -12,14 +12,21 @@ Select a main participant and up to two others from the same room. Export or ope
 
 The file omits room and participant IDs. Lab creates duplex peers `u1` through `u3` and uses the first peer for reference statistics. Timestamps may reflect clock skew. Choose shared capacity based on known topology. Review the fit before saving a threshold in **Regression cases**. See `lk-network-lab/docs/cases.md` in the companion project.
 
+### Optional clock measurements
+
+Starting in client 1.7.0, set `reportClockSync: true` before joining. Successful media ingestion replies provide the collector's receive and send times. At most once every five seconds, the client records a `clockSync` point with the estimated collector time minus client time and half the residual round trip. This works without high-rate recording. The calculation excludes processing between validation and storage confirmation. Older collectors may provide only the send time, which increases uncertainty. A separate attempt endpoint does not supply clock measurements.
+
+Trace exports retain original relative timestamps and include only the two numeric measurements in `detail.clockMs` and `detail.uncertaintyMs`. A missing clock offset with positive uncertainty represents zero. Leave space at the edges of the export for possible shifts. In Lab, select **Align client clocks to the collector** and **Refit** to apply a bounded correction to a copy. Check the uncertainties before interpreting the order of nearby events. The SFUs still need synchronized clocks.
+
 ## Optional client recorder
 
-Install the [client package](guide.md#connect-clients) at version 1.5.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
+Install the [client package](guide.md#connect-clients) at version 1.7.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.
 
 ```ts
 const watcher = observeRoom(room, {
   ...delivery,
   joinId: opaqueJoinId,
+  reportClockSync: true,
   recorder: {intervalMs: 500, beforeMs: 60000, afterMs: 30000, maxTracks: 2},
 })
 

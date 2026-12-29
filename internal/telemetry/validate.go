@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -53,12 +54,32 @@ func Prepare(rows []Row, now time.Time) int {
 	return -1
 }
 
+// ClockEstimate accepts one numeric offset and half a round-trip in milliseconds.
+// Only the two numbers are exported to incident traces.
+func (e Row) ClockEstimate() (int64, bool) {
+	if e.Kind != "clockSync" || e.Origin != "client" || e.Peer == "" || e.JoinID == "" ||
+		e.Duration < 1 || e.Duration > 1000 || len(e.Reason) > 9 {
+		return 0, false
+	}
+	shift, err := strconv.ParseInt(e.Reason, 10, 64)
+	if err != nil || shift < -86400000 || shift > 86400000 || strconv.FormatInt(shift, 10) != e.Reason {
+		return 0, false
+	}
+	return shift, e == (Row{ID: e.ID, Room: e.Room, Peer: e.Peer, JoinID: e.JoinID, Kind: e.Kind, Origin: e.Origin,
+		Reason: e.Reason, Platform: e.Platform, Version: e.Version, At: e.At, Duration: e.Duration})
+}
+
 func (e *Row) valid() bool {
 	if e.Kind == "joinAttempt" {
 		return e.ValidAttempt()
 	}
 	if e.Room == "" || e.Kind == "" || len(e.ID) > 192 {
 		return false
+	}
+	if e.Kind == "clockSync" {
+		if _, ok := e.ClockEstimate(); !ok {
+			return false
+		}
 	}
 	if e.Kind == "networkTrace" && (e.Origin != "client" || e.Peer == "" || e.Track == "" || e.JoinID == "" || e.Dir != "down" && e.Dir != "up") {
 		return false

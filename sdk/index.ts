@@ -34,6 +34,8 @@ export type JoinFailure =
 export type Options = DeliveryOptions & {
   /** Install before connect and explicitly call joinFailed on a rejected join. */
   reportJoinAttempts?: boolean;
+  /** Save bounded clock estimates for opt-in incident timeline alignment. */
+  reportClockSync?: boolean;
   /** Include the local LiveKit display name on join and changes. Off by default. */
   includeParticipantName?: boolean;
   /** Report bounded queue health snapshots. Enabled by default. */
@@ -78,7 +80,20 @@ export function observeRoom(room: Room, opts: Options) {
   if (trackAttempt && !/^[a-zA-Z0-9_-]{8,96}$/.test(opts.joinId))
     throw Error("Expected a unique joinId of 8–96 URL-safe characters");
   let recording: ReturnType<typeof recorder> | undefined;
-  const box = outbox(opts, (...args) => recording?.sync(...args));
+  let lastClock = -Infinity;
+  const box = outbox(opts, (server, start, end) => {
+    if (!Number.isSafeInteger(server) || server <= 0 || end < start || end - start > 2000) return;
+    recording?.sync(server, start, end);
+    if (!opts.reportClockSync || stopped || !sid || now() - lastClock < 5000) return;
+    const shift = Math.round(server - (start + end) / 2);
+    if (Math.abs(shift) > 86400000) return;
+    lastClock = now();
+    add("clockSync", {
+      at: end,
+      reason: String(shift),
+      duration: Math.max(1, Math.ceil((end - start) / 2)),
+    });
+  });
   let lastPeer = "";
   const early: Item[] = [];
   const baselines = new Map<string, Counter>();
