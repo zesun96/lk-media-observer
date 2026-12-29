@@ -6,6 +6,12 @@ The collector exports a selected participant's measurements as `lk-trace-v1`. Th
 
 The [QA service](qa.md) can apply the same capture to a verified live tester, hold it for a bounded time and repeat the compiled condition on another authorized session. For batch traffic and Linux topology runs, use the operator console of the companion project.
 
+## Align two or three participants
+
+Select a main participant and up to two others from the same room. Export or open in Lab to use `lk-traces-v1`. Single captures keep the original format. For `GET /api/replay`, supply one `room`, a common `from` and `to` in milliseconds, and one `peer` parameter per participant in selection order. Aligned captures allow up to 300 seconds and 12,000 rows in total. Duplicate participants, overlapping join aliases and truncated exports are rejected.
+
+The file omits room and participant IDs. Lab creates duplex peers `u1` through `u3` and uses the first peer for reference statistics. Timestamps may reflect clock skew. Choose shared capacity based on known topology. Review the fit before saving a threshold in **Regression cases**. See `lk-network-lab/docs/cases.md` in the companion project.
+
 ## Optional client recorder
 
 Install the [client package](guide.md#connect-clients) at version 1.5.0. Add `recorder` to selected sessions. The following snippet uses the same delivery configuration and join ID as the integration guide.

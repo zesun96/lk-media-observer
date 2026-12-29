@@ -3,6 +3,7 @@ package report
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sort"
 
 	"lk-media-observer/internal/store"
@@ -47,8 +48,65 @@ type Detail struct {
 }
 
 func Replay(ctx context.Context, db store.Store, q store.Query) (Trace, error) {
+	return replay(ctx, db, q, nil)
+}
+
+type TraceGroup struct {
+	Format   string  `json:"format"`
+	Duration int64   `json:"durationMs"`
+	Traces   []Trace `json:"traces"`
+}
+
+var ErrSameJoin = errors.New("select distinct admissions")
+var ErrLongTrace = errors.New("reduce the time window")
+var ErrEmptyTrace = errors.New("missing observations")
+
+// ReplayGroup keeps one shared origin for elapsed times. Never export the SID
+// or join ID used for alias checks, even as a label in the returned bundle.
+func ReplayGroup(ctx context.Context, db store.Store, q store.Query, peers []string) (TraceGroup, error) {
+	var empty TraceGroup
+	if q.Room == "" || len(peers) < 2 || len(peers) > 3 || q.To <= q.From || q.To-q.From > 300000 {
+		return empty, ErrLongTrace
+	}
+	seen, joins := map[string]bool{}, map[string]bool{}
+	group := TraceGroup{Format: "lk-traces-v1", Duration: q.To - q.From}
+	total := 0
+	for _, peer := range peers {
+		if peer == "" || seen[peer] {
+			return empty, ErrSameJoin
+		}
+		seen[peer] = true
+		q.Focus = peer
+		q.Replay = true
+		local := map[string]bool{}
+		trace, err := replay(ctx, db, q, local)
+		if err != nil {
+			return empty, err
+		}
+		if len(trace.Rows) == 0 {
+			return empty, ErrEmptyTrace
+		}
+		for id := range local {
+			if joins[id] {
+				return empty, ErrSameJoin
+			}
+			joins[id] = true
+		}
+		total += len(trace.Rows)
+		if trace.Partial || total > 12000 {
+			return empty, ErrLongTrace
+		}
+		group.Traces = append(group.Traces, trace)
+	}
+	return group, nil
+}
+
+func replay(ctx context.Context, db store.Store, q store.Query, joins map[string]bool) (Trace, error) {
 	out := Trace{Format: "lk-trace-v1", Duration: q.To - q.From, Rows: []TracePoint{}}
 	partial, err := db.Scan(ctx, q, func(e store.Record) {
+		if joins != nil && e.Origin == "client" && e.JoinID != "" {
+			joins[e.JoinID] = true
+		}
 		if len(out.Rows) >= 12000 {
 			out.Partial = true
 			return

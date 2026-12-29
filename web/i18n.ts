@@ -151,7 +151,10 @@ const messages = {
     "请求失败，请检查网络连接后重试。",
   ],
   roomList: ["Meetings", "会议列表"],
-  dualTraffic: ["A+B · {joins} joins · {bytes} down", "A+B · {joins} 次入会 · {bytes} 下行"],
+  dualTraffic: [
+    "A+B · {joins} joins · {bytes} down",
+    "A+B · {joins} 次入会 · {bytes} 下行",
+  ],
   dualMeeting: ["Dual protection", "双路保护"],
   dualSummary: [
     "{joins} distinct admissions · {paired} observed on both paths · Total traffic ↑ {up} ↓ {down}",
@@ -180,6 +183,11 @@ const messages = {
   opsDown: ["SFU metrics unreachable", "SFU 指标抓取失败"],
   opsTest: ["Local delivery test", "本机告警投递测试"],
   delivery: ["Client delivery", "客户端采集状态"],
+  otherTrace: ["+ Participant {number}", "＋ 参与者 {number}"],
+  sameAdmission: [
+    "These SIDs share a join. Select a different participant.",
+    "所选 SID 属于同一次入会，请选择其他参与者。",
+  ],
   deliveryCounts: [
     "{Joins} joins · {Dropped} dropped · {StorageErrors} storage errors",
     "{Joins} 次入会 · 明确丢弃 {Dropped} 条 · 本地存储错误 {StorageErrors} 次",
@@ -198,7 +206,10 @@ const messages = {
   opsWarning: ["Client quality warnings", "客户端质量异常"],
   opsRTX: ["High retransmission ratio", "重传率过高"],
   opsDelivery: ["Notification delivery failed", "告警投递失败"],
-  opsScope: ["Most recent deliveries across all nodes, independent of the meeting window.", "显示所有节点的最近投递记录，不受会议时间窗限制。"],
+  opsScope: [
+    "Most recent deliveries across all nodes, independent of the meeting window.",
+    "显示所有节点的最近投递记录，不受会议时间窗限制。",
+  ],
   console: ["Meeting monitor", "会议观测"],
   simulated: ["Demo data", "模拟数据"],
   historical: ["Historical", "历史窗口"],

@@ -147,7 +147,9 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 	}
 	for sid := range g.peers {
 		people.attach(&out, sid)
+		out.PeerSIDs = append(out.PeerSIDs, sid)
 	}
+	sort.Strings(out.PeerSIDs)
 	d := streams[g.Origin]
 	if d != nil {
 		for _, x := range d.edges {

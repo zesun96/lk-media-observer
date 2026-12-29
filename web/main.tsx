@@ -74,6 +74,7 @@ type Report = {
     LongestGapMS: number;
   };
   PeerNames?: Record<string, string>;
+  PeerSIDs?: string[];
   Rooms: Room[];
   Step: number;
   Points: Totals[];
@@ -672,6 +673,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
   });
   const [lab, setLab] = useState(false);
   const [anchor, setAnchor] = useState("");
+  const [partners, setPartners] = useState<string[]>([]);
   const [captureSpan, setCaptureSpan] = useState(90);
   const [exporting, setExporting] = useState(false);
   const [grafana, setGrafana] = useState(false);
@@ -789,7 +791,10 @@ function App({ demoRoute }: { demoRoute: boolean }) {
     [raw, language, demo],
   );
   const room = data?.Rooms[0];
-  useEffect(() => setAnchor(""), [peer, room?.Room]);
+  useEffect(() => {
+    setAnchor("");
+    setPartners([]);
+  }, [peer, room?.Room]);
   const incidents =
     data?.Events.filter((e) =>
       [
@@ -825,12 +830,19 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         to: String(to),
         demo: demo ? "1" : "0",
       });
+      for (const id of partners) query.append("peer", id);
       const response = await fetch("/api/replay?" + query, {
         headers: key ? { Authorization: "Bearer " + key } : {},
       });
       if (!response.ok)
         throw new ReportFailure(
-          response.status === 404 ? "noTrace" : "exportError",
+          response.status === 404
+            ? "noTrace"
+            : response.status === 409
+              ? "sameAdmission"
+              : response.status === 413
+                ? "partialTrace"
+                : "exportError",
           response.status,
         );
       const trace = await response.json();
@@ -857,16 +869,23 @@ function App({ demoRoute }: { demoRoute: boolean }) {
     const pairs = new Map<string, Meeting>();
     for (const meeting of meetings)
       for (const leg of meeting.Legs) pairs.set(leg.Room, meeting);
-    const entries = new Map<string, { room: Room; pair?: Meeting; text: string }>();
+    const entries = new Map<
+      string,
+      { room: Room; pair?: Meeting; text: string }
+    >();
     for (const r of rooms) {
       const pair = pairs.get(r.Room);
       const id = pair?.ID ?? r.Room;
       const entry = entries.get(id) ?? { room: r, pair, text: "" };
-      entry.text += " " + [roomDisplayName(r, language, demo), r.Room, r.Node].join(" ");
+      entry.text +=
+        " " + [roomDisplayName(r, language, demo), r.Room, r.Node].join(" ");
       if (r.Room === room?.Room) entry.room = r;
       entries.set(id, entry);
     }
-    return { entries: Array.from(entries.values()), pair: pairs.get(room?.Room ?? "") };
+    return {
+      entries: Array.from(entries.values()),
+      pair: pairs.get(room?.Room ?? ""),
+    };
   }, [rooms, meetings, room?.Room, language, demo]);
   const visible = directory.entries.filter((r) =>
     r.text.toLowerCase().includes(filter.toLowerCase()),
@@ -903,7 +922,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           onChange={(e) => search(e.target.value)}
         />
         <div className="rooms">
-          {visible.map(({room: r, pair}) => (
+          {visible.map(({ room: r, pair }) => (
             <button
               className={r.Room === room?.Room ? "active" : ""}
               key={pair?.ID ?? r.Room}
@@ -1045,19 +1064,30 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         {room && data ? (
           <>
             {directory.pair && (
-              <section className="panel notifications" data-testid="dual-meeting">
+              <section
+                className="panel notifications"
+                data-testid="dual-meeting"
+              >
                 <strong>{t("dualMeeting")}</strong>
-                <p>{t("dualSummary", {
-                  joins: directory.pair.Admissions,
-                  paired: directory.pair.Paired,
-                  up: size(directory.pair.Up),
-                  down: size(directory.pair.Down),
-                })}</p>
+                <p>
+                  {t("dualSummary", {
+                    joins: directory.pair.Admissions,
+                    paired: directory.pair.Paired,
+                    up: size(directory.pair.Up),
+                    down: size(directory.pair.Down),
+                  })}
+                </p>
                 <div className="row wrap">
                   {directory.pair.Legs.map((leg) => (
-                    <button key={leg.Room} aria-pressed={room.Room === leg.Room}
+                    <button
+                      key={leg.Room}
+                      aria-pressed={room.Room === leg.Room}
                       disabled={room.Room === leg.Room}
-                      onClick={() => {select(leg.Room);focus("");}}>
+                      onClick={() => {
+                        select(leg.Room);
+                        focus("");
+                      }}
+                    >
                       {leg.Path} · {leg.Room}
                     </button>
                   ))}
@@ -1101,6 +1131,46 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             {peer && (
               <div className="row wrap network-summary">
                 <strong>{t("networkTrace")}</strong>
+                {data.PeerSIDs && data.PeerSIDs.length > 1 && (
+                  <div className="row wrap">
+                    {Array.from(
+                      {
+                        length: Math.min(
+                          2,
+                          data.PeerSIDs.length - 1,
+                          partners.length + 1,
+                        ),
+                      },
+                      (_, i) => (
+                        <select
+                          key={i}
+                          className="trace-partner"
+                          aria-label={t("otherTrace", { number: i + 2 })}
+                          value={partners[i] ?? ""}
+                          onChange={(e) => {
+                            const next = [...partners];
+                            if (e.target.value) next[i] = e.target.value;
+                            else next.splice(i, 1);
+                            setPartners(next);
+                          }}
+                        >
+                          <option value="">
+                            {t("otherTrace", { number: i + 2 })}
+                          </option>
+                          {data.PeerSIDs?.filter(
+                            (s) =>
+                              s !== peer &&
+                              (!partners.includes(s) || partners[i] === s),
+                          ).map((s) => (
+                            <option key={s} value={s}>
+                              {describe(data, s)}
+                            </option>
+                          ))}
+                        </select>
+                      ),
+                    )}
+                  </div>
+                )}
                 <select
                   aria-label={t("incident")}
                   value={anchor}

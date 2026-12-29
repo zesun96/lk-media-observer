@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -55,7 +56,25 @@ func (a *server) report(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "room, peer and a window of at most 300 seconds are required", 400)
 			return
 		}
-		trace, err := report.Replay(ctx, db, store.Query{From: from, To: to, Room: p.Get("room"), Focus: p.Get("peer"), Replay: true})
+		q := store.Query{From: from, To: to, Room: p.Get("room"), Focus: p.Get("peer"), Replay: true}
+		if len(p["peer"]) > 1 {
+			group, err := report.ReplayGroup(ctx, db, q, p["peer"])
+			switch {
+			case errors.Is(err, report.ErrSameJoin):
+				http.Error(w, "duplicate admission", 409)
+			case errors.Is(err, report.ErrLongTrace):
+				http.Error(w, "reduce selection", 413)
+			case errors.Is(err, report.ErrEmptyTrace):
+				http.Error(w, "missing observations", 404)
+			case err != nil:
+				http.Error(w, "trace unavailable", 503)
+			default:
+				w.Header().Set("Content-Disposition", `attachment; filename="network-traces.json"`)
+				respond(w, group)
+			}
+			return
+		}
+		trace, err := report.Replay(ctx, db, q)
 		if err != nil {
 			http.Error(w, "trace unavailable", 503)
 			return

@@ -117,6 +117,7 @@ aside input::placeholder {
 .active small {
   color: #d7dafa;
 }
+.trace-partner { max-width: min(220px, 100%); }
 .notifications {
   margin: 12px 0;
   font-size: 13px;

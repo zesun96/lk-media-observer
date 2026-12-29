@@ -73,6 +73,7 @@ type Report struct {
 	Meetings       []Meeting `json:",omitempty"`
 	Delivery       *Delivery `json:",omitempty"`
 	PeerNames      map[string]string
+	PeerSIDs       []string `json:",omitempty"`
 	Edges          []*edge
 	Events         []telemetry.Row
 	Points         []*point

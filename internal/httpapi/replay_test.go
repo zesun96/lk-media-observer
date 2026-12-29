@@ -39,6 +39,15 @@ func TestReplayIsScopedAndRedacted(t *testing.T) {
 	get("/api/replay?from=5000&to=6000&room=private-room", "admin", 400)
 	get("/api/replay?from=1&to=400000&room=R&peer=A", "admin", 400)
 	raw := get(path, "admin", 200)
+	get(path+"&peer=private-b", "admin", 409)
+	get(path+"&peer=private-a", "admin", 409)
+	get(path+"&peer=absent", "admin", 404)
+	get(path+"&peer=other&peer=one&peer=two", "admin", 413)
+	bundle := get(path+"&peer=other", "admin", 200)
+	var group report.TraceGroup
+	if json.Unmarshal([]byte(bundle), &group) != nil || group.Format != "lk-traces-v1" || len(group.Traces) != 2 || group.Traces[0].Rows[0].At != 500 || group.Traces[1].Rows[0].At != 700 || strings.Contains(bundle, "private") || strings.Contains(bundle, "other") {
+		t.Fatal(bundle)
+	}
 	var trace report.Trace
 	if json.Unmarshal([]byte(raw), &trace) != nil || len(trace.Rows) != 2 || trace.Rows[0].At != 500 || trace.Rows[0].Detail.Decoded != 4 || strings.Contains(raw, "private") {
 		t.Fatal(raw)
