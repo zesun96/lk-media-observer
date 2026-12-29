@@ -135,9 +135,32 @@ async function leaveRoom() {
 
 业务后端必须先校验当前用户对 room、peer、joinId 的所有权，再以 `Authorization: Bearer <OBSERVER_INGEST_KEY>` 向采集器 POST /api/token，JSON 请求如 `{"room":"RM_x","peer":"PA_y","joinId":"random-join-id"}`。只把返回的 token 和 expires 给客户端。令牌有效 2 小时，SDK 每小时或 SID 变化时刷新。客户端上报限定为该参与者的 client 来源。跨域直连需在采集器设置 OBSERVER_ORIGIN 等于具体页面来源。RN 的 fetch 需使用绝对地址及应用自身认证。
 
-- 按轨轮询，默认每 5 秒最多 16 条，不含原始 SDP、IP、音视频内容。计数器回退重新建立基线。业务接入中，首连尚未获得房间和参与者 SID 时的失败需由应用单独记录。专用 [QA 适配器](qa.zh-CN.md)也会按测试批次记录签发票据后的入会尝试。
+- 按轨轮询，默认每 5 秒最多 16 条，不含原始 SDP、IP、音视频内容。计数器回退重新建立基线。专用 [QA 适配器](qa.zh-CN.md)按测试批次记录签发票据后的入会尝试。
 - C++ 使用 sdk/cpp/observer.hpp 和 nlohmann/json，将 RTCStatsSnapshot 转成上报数组。每次主动入会创建一个 Observer。Sample 返回 JSON 数组，Event 返回单个对象，调用方在自己的 HTTP 工作线程批量 POST /api/ingest 并附上 scoped token。切换 SID 调用 SetPeer。示例见 tests/cpp.cpp。
 - 受信服务端可直接以 OBSERVER_INGEST_KEY POST /api/ingest。每批 1–1000 条、最大 2 MiB。数据结构见 [telemetry.Row](../internal/telemetry/row.go)。时间、RTT、抖动和持续时长均为毫秒。一个样本只表示一个方向在一个区间的字节增量，主流、重传、填充分开计数。不要将层明细再次累加。
+
+### 首次连接失败，还没有房间 SID
+
+客户端 1.6.0 起可选。先在业务后台增加一条授权分支，核对登录用户是否拥有这次有效的入会许可，补传时核对历史授权。每次显式入会生成全新、不含身份的 `joinId`，允许 8 至 96 位英文字母、数字、下划线和短横线。后台用采集密钥向 `POST /api/token` 发送 `{"purpose":"attempt","room":"","peer":"","joinId":"opaque-id"}`，只将返回的短期凭据交给客户端。该凭据只能上报这次尝试。正常入会后的媒体记录仍需核对房间与参与者 SID。
+
+将上面的监听和连接代码换成以下片段。正常离会仍要调用 `watcher.stop()`。
+
+```ts
+const watcher = observeRoom(room, {
+  ...delivery, joinId: opaqueJoinId, reportJoinAttempts: true,
+})
+try {
+  await room.connect(url, accessToken)
+} catch (error) {
+  watcher.joinFailed('unknown')
+  await watcher.stop()
+  throw error
+}
+```
+
+原因明确时可用 `timeout`、`authorization`、`offline`、`transport`。不要传入原始错误。收到两个 SID 后自动记录成功，未完成时主动停止记作取消。入口不可用时可配置可信的 `attemptEndpoint` 代报。离线重放仍须使用原采集地址、账号命名空间和可重新授权的历史入会关系。
+
+在房间列表展开“入会尝试”，按结果筛选。只有开始或结果冲突时列为未确认。双路保护按两次连接统计。每种结果展示最近 50 条，失败尝试不会生成空房间。Chrome 验证命令为 `node tests/attempt.cjs`，构建产物在其他位置时用 `TEST_OBSERVER` 指向实际可执行文件。
 
 ## 弱网和离线补传
 

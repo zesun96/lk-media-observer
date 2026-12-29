@@ -37,9 +37,14 @@ func (a *server) ingestion(w http.ResponseWriter, r *http.Request) {
 	for i := range rows {
 		e := &rows[i]
 		if !privileged {
-			if e.Room != s.Room || e.Peer != s.Peer || e.JoinID != s.JoinID || e.Origin != "client" {
+			if e.Room != s.Room || e.Peer != s.Peer || e.JoinID != s.JoinID || e.Origin != "client" || (e.Kind == "joinAttempt") != (s.Purpose == "attempt") {
 				http.Error(w, "scope mismatch", 403)
 				return
+			}
+			if s.Purpose == "attempt" {
+				// The strict allowlist in telemetry.Prepare must see the entire
+				// original record, including any forbidden client attributes.
+				continue
 			}
 			e.Node = ""
 			e.Name = ""

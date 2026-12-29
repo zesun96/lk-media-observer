@@ -139,6 +139,10 @@ aside input::placeholder {
 }
 .notifications .firing { color: #ac381d; }
 .notifications .resolved { color: #117352; }
+.attempts summary { line-height: 1.65; overflow-wrap: anywhere; }
+.attempts li { border-top: 1px solid #dbe2ef; gap: 6px 14px; }
+.attempts code { color: #4d607a; font-size: 12px; overflow-wrap: anywhere; }
+.attempts label { display: inline-flex; gap: 8px; align-items: center; }
 article {
   padding: 0 30px 42px;
   min-width: 0;

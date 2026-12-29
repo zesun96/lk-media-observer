@@ -45,7 +45,7 @@ func TestAccessAndTokens(t *testing.T) {
 	if err := json.Unmarshal(call("/api/report", "console-key", nil, 200).Body.Bytes(), &initial); err != nil || initial.To-initial.From != time.Hour.Milliseconds() {
 		t.Fatal(err, initial)
 	}
-	s := scope{"RM", "PA", "J", 0}
+	s := scope{Room: "RM", Peer: "PA", JoinID: "J"}
 	call("/api/token", "", s, 401)
 	var token struct{ Token string }
 	json.Unmarshal(call("/api/token", cfg.IngestKey, s, 200).Body.Bytes(), &token)

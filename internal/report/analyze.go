@@ -151,6 +151,12 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 	if q.Room == "" && !partial {
 		out.Meetings = dualMeetings(groups)
 	}
+	if q.Room == "" {
+		out.Attempts, err = attemptReport(ctx, db, q.From, q.To)
+		if err != nil {
+			return out, err
+		}
+	}
 	g := groups[q.Room]
 	if g == nil {
 		return out, nil

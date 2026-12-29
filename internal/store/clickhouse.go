@@ -86,9 +86,15 @@ func (c clickhouse) Insert(ctx context.Context, rows []telemetry.Row) error {
 func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, error) {
 	where := " FROM observer_events FINAL WHERE at >= {a:Int64} AND at < {b:Int64}"
 	params := url.Values{"param_a": {strconv.FormatInt(q.From, 10)}, "param_b": {strconv.FormatInt(q.To, 10)}}
+	if q.Attempts {
+		sql := "SELECT id,origin,kind,joinId,at,source,reason,duration,platform,version" + where + " AND room='' AND origin='client' AND kind='joinAttempt' ORDER BY at DESC,id DESC"
+		return c.read(ctx, sql, params, scanEvents, fn)
+	}
 	if q.Room != "" {
 		where += " AND room={room:String}"
 		params.Set("param_room", q.Room)
+	} else {
+		where += " AND room!=''"
 	}
 	if q.Replay {
 		params.Set("param_focus", q.Focus)

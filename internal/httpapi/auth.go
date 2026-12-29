@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"lk-media-observer/internal/telemetry"
 )
 
 func equal(a, b string) bool { return a != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
@@ -21,6 +23,7 @@ func bearer(r *http.Request) string {
 type scope struct {
 	Room, Peer, JoinID string
 	Exp                int64
+	Purpose            string `json:"purpose,omitempty"`
 }
 
 func (a *server) sign(v string) string {
@@ -38,7 +41,9 @@ func (a *server) mint(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &s) {
 		return
 	}
-	if s.Room == "" || s.Peer == "" || s.JoinID == "" || len(s.Room+s.Peer+s.JoinID) > 240 {
+	roomGrant := s.Purpose == "" && s.Room != "" && s.Peer != "" && s.JoinID != "" && len(s.Room+s.Peer+s.JoinID) <= 240
+	attemptGrant := s.Purpose == "attempt" && s.Room == "" && s.Peer == "" && telemetry.ValidAttemptID(s.JoinID)
+	if !roomGrant && !attemptGrant {
 		http.Error(w, "missing scope", 400)
 		return
 	}

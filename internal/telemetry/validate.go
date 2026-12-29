@@ -31,6 +31,9 @@ func Prepare(rows []Row, now time.Time) int {
 	seen := make(map[string]bool, len(rows))
 	for i := range rows {
 		e := &rows[i]
+		if e.Kind == "joinAttempt" && !e.ValidAttempt() {
+			return i
+		}
 		if e.Peer == "" || e.Kind == "sample" || e.Kind == "networkTrace" || e.Origin == "log" {
 			e.PeerName = ""
 		} else if e.PeerName != "" {
@@ -51,6 +54,9 @@ func Prepare(rows []Row, now time.Time) int {
 }
 
 func (e *Row) valid() bool {
+	if e.Kind == "joinAttempt" {
+		return e.ValidAttempt()
+	}
 	if e.Room == "" || e.Kind == "" || len(e.ID) > 192 {
 		return false
 	}

@@ -72,8 +72,9 @@ type Report struct {
 	From, To, Step int64
 	Partial        bool
 	Rooms          []*summary
-	Meetings       []Meeting `json:",omitempty"`
-	Delivery       *Delivery `json:",omitempty"`
+	Meetings       []Meeting      `json:",omitempty"`
+	Attempts       *AttemptReport `json:",omitempty"`
+	Delivery       *Delivery      `json:",omitempty"`
 	PeerNames      map[string]string
 	PeerSIDs       []string `json:",omitempty"`
 	Edges          []*edge

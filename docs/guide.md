@@ -90,11 +90,34 @@ async function leaveRoom() {
 }
 ```
 
-Use a new join ID for each explicit join and retain it through automatic reconnects. The watcher samples up to 16 tracks every five seconds by default. Log initial connection failures in the application when room and participant SIDs are unavailable.
+Use a new join ID for each explicit join and retain it through automatic reconnects. The watcher samples up to 16 tracks every five seconds by default.
 
 - **Web** — Enable [ObserveRTC](../sdk/observertc.ts) for quality estimates and [rtcStats](../sdk/rtcstats.ts) for selected connection traces. Install tracing before connecting. It wraps the page's peer connection constructor until reload. The adapter reads LiveKit internals, so rerun browser tests after SDK upgrades.
 - **React Native** — Register WebRTC globals, use an authenticated absolute URL for the token request and omit the optional browser plugins. Pass `store: asyncStorageQueue(AsyncStorage)` inside `offline`. Call `watcher.flush()` on network recovery and `watcher.persist()` before backgrounding. The storage adapter has mock coverage only.
 - **C++** — See the [adapter](../sdk/cpp/observer.hpp) and [example](../tests/cpp.cpp). Send batches to `POST /api/ingest` from a worker and update the peer SID with `SetPeer` when it changes.
+
+### Record a rejected connection before the room SID exists
+
+With client 1.6.0 or later, enable this only after adding a separate authorization path on your backend. Authenticate the caller and verify ownership of an unexpired admission or a retained historical join. Bind it to a unique opaque ID of 8–96 letters, digits, underscores or hyphens. Ask the collector for a scoped token with `{"purpose":"attempt","room":"","peer":"","joinId":"opaque-id"}`. This grant can only submit attempt records for that ID. Continue verifying actual room and participant membership for media records. Keep the ingestion key on the backend.
+
+Replace the watcher and connect call in the example above with this code. Continue to stop the watcher on normal leave.
+
+```ts
+const watcher = observeRoom(room, {
+  ...delivery, joinId: opaqueJoinId, reportJoinAttempts: true,
+})
+try {
+  await room.connect(url, accessToken)
+} catch (error) {
+  watcher.joinFailed('unknown')
+  await watcher.stop()
+  throw error
+}
+```
+
+Use `timeout`, `authorization`, `offline` or `transport` when the cause is known. Never pass a raw exception. A start without a terminal record, or conflicting results, stays unconfirmed. Stopping an unfinished watcher records a cancellation. A successful connection is recorded once SIDs are available. A trusted `attemptEndpoint` may relay these records when the media endpoint is unavailable. Keep the original endpoint, namespace and authorization mapping for offline replay.
+
+Open **Join attempts** on the room list. Counts include each opted-in connection, including each leg of a protected call. The list shows up to 50 per outcome. Attempts have no room or participant SID and do not create rooms. The test `node tests/attempt.cjs` exercises a temporary collector, IndexedDB, page reload, replay and both interface languages in Chrome. Set `TEST_OBSERVER` to the built executable if it is outside `bin`.
 
 ## Recover after an outage
 

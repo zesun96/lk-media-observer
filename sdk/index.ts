@@ -29,7 +29,11 @@ export type Diagnostics = {
   collect: (reports: TrackReport[]) => Promise<void>;
   close: () => void;
 };
+export type JoinFailure =
+  "timeout" | "authorization" | "offline" | "transport" | "unknown";
 export type Options = DeliveryOptions & {
+  /** Install before connect and explicitly call joinFailed on a rejected join. */
+  reportJoinAttempts?: boolean;
   /** Include the local LiveKit display name on join and changes. Off by default. */
   includeParticipantName?: boolean;
   /** Report bounded queue health snapshots. Enabled by default. */
@@ -70,6 +74,9 @@ export function delta(prev: Counter | undefined, x: Counter) {
 
 // Install once per explicit join. A reconnect keeps the join ID across SID changes.
 export function observeRoom(room: Room, opts: Options) {
+  const trackAttempt = !!opts.reportJoinAttempts && room.state !== "connected";
+  if (trackAttempt && !/^[a-zA-Z0-9_-]{8,96}$/.test(opts.joinId))
+    throw Error("Expected a unique joinId of 8–96 URL-safe characters");
   let recording: ReturnType<typeof recorder> | undefined;
   const box = outbox(opts, (...args) => recording?.sync(...args));
   let lastPeer = "";
@@ -86,6 +93,45 @@ export function observeRoom(room: Room, opts: Options) {
   let since: number | undefined,
     sampling = false;
   const now = () => globalThis.performance?.now?.() ?? Date.now();
+  const began = now();
+  let attemptDone = false;
+  function admission(
+    source: "started" | "connected" | "failed" | "cancelled",
+    reason?: JoinFailure,
+  ) {
+    if (!trackAttempt || attemptDone || stopped) return;
+    if (source !== "started") attemptDone = true;
+    const platform = opts.platform ?? "web";
+    box.add({
+      kind: "joinAttempt",
+      origin: "client",
+      source,
+      joinId,
+      room: "",
+      peer: "",
+      id: joinId + "-try-" + source,
+      at: Date.now(),
+      platform: ["web", "rn", "android", "ios", "cpp"].includes(platform)
+        ? platform
+        : "other",
+      version: /^[a-zA-Z0-9_.+-]{1,48}$/.test(version) ? version : "unknown",
+      duration:
+        source === "started"
+          ? 0
+          : Math.max(0, Math.min(86400000, Math.round(now() - began))),
+      ...(source === "failed"
+        ? {
+            reason:
+              reason &&
+              ["authorization", "timeout", "transport", "offline"].includes(
+                reason,
+              )
+                ? reason
+                : "unknown",
+          }
+        : {}),
+    });
+  }
   const add = (kind: string, fields: object = {}) => {
     if (stopped) return;
     const peer = room.localParticipant.sid || lastPeer;
@@ -158,6 +204,7 @@ export function observeRoom(room: Room, opts: Options) {
     try {
       sid = await room.getSid();
       if (!sid || stopped) return;
+      if (room.localParticipant.sid) admission("connected");
       for (const row of early.splice(0)) box.add({ ...row, room: sid });
       trace?.sync();
       if (opts.recorder && !recording) {
@@ -405,7 +452,8 @@ export function observeRoom(room: Room, opts: Options) {
       sampling = false;
     }
   };
-  if (opts.offline) void flush();
+  admission("started");
+  if (opts.offline || trackAttempt) void flush();
   if (room.state === "connected") void ready();
   const timer = setInterval(
     () => {
@@ -416,6 +464,10 @@ export function observeRoom(room: Room, opts: Options) {
     Math.max(1000, opts.intervalMs ?? 5000),
   );
   return {
+    joinFailed: (reason: JoinFailure = "unknown") => {
+      admission("failed", reason);
+      if (trackAttempt && !stopped) void flush();
+    },
     capture: () => recording?.capture(),
     context,
     flush,
@@ -424,6 +476,7 @@ export function observeRoom(room: Room, opts: Options) {
     persist: box.persist,
     stop: async () => {
       if (stopped) return;
+      admission("cancelled");
       trace?.close();
       recording?.close();
       health("stop");

@@ -1,4 +1,9 @@
-export type Scope = { room: string; peer: string; joinId: string };
+export type Scope = {
+  room: string;
+  peer: string;
+  joinId: string;
+  purpose?: "attempt";
+};
 export type Item = Scope & {
   id: string;
   kind: string;
@@ -6,6 +11,7 @@ export type Item = Scope & {
   origin: "client";
   platform: string;
   version: string;
+  source?: string;
   reason?: string;
   duration?: number;
 };
@@ -15,6 +21,8 @@ export interface QueueStore {
 }
 export type DeliveryOptions = {
   endpoint: string;
+  /** An optional trusted ingress for pre-SID evidence when the target SFU is down. */
+  attemptEndpoint?: string;
   token: (scope: Scope) => Promise<string>;
   offline?: { namespace: string; store?: QueueStore; capacity?: number };
   onError?: (error: unknown) => void;
@@ -108,6 +116,8 @@ export function outbox(
   onClock?: (server: number, start: number, end: number) => void,
 ) {
   const url = opts.endpoint.replace(/\/$/, "") + "/api/ingest";
+  const attemptURL =
+    (opts.attemptEndpoint || opts.endpoint).replace(/\/$/, "") + "/api/ingest";
   const offline = opts.offline;
   if (offline && !offline.namespace.trim())
     throw Error("Observer offline namespace required");
@@ -203,11 +213,16 @@ export function outbox(
   async function post(batch: Item[], refresh = true): Promise<void> {
     const { room, peer, joinId } = batch[0],
       key = scopeKey(batch[0]);
+    const admission = !room && !peer && batch[0].kind === "joinAttempt";
     if (!cached || cached.key !== key || cached.until <= Date.now()) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         const value = await Promise.race([
-          opts.token({ room, peer, joinId }),
+          opts.token(
+            admission
+              ? { room, peer, joinId, purpose: "attempt" }
+              : { room, peer, joinId },
+          ),
           new Promise<never>((_, reject) => {
             timeout = setTimeout(
               () => reject(Error("Observer token timeout")),
@@ -225,7 +240,7 @@ export function outbox(
     let res: Response;
     const started = Date.now();
     try {
-      res = await fetch(url, {
+      res = await fetch(admission ? attemptURL : url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

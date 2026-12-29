@@ -10,6 +10,7 @@ import {
 import { localizeReport, roomDisplayName } from "./report-language";
 import "./style.css";
 import { NotificationHistory } from "./notifications";
+import { JoinAttempts, type AttemptReport } from "./attempts";
 
 type Room = Totals & {
   Room: string;
@@ -63,6 +64,7 @@ type Meeting = {
 };
 type Report = {
   Meetings?: Meeting[];
+  Attempts?: AttemptReport;
   Delivery?: {
     Joins: number;
     Snapshots: number;
@@ -691,6 +693,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
   }, []);
   const [source, setSource] = useState("");
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [attempts, setAttempts] = useState<AttemptReport>();
   const [rooms, setRooms] = useState<Room[]>([]),
     [selected, select] = useState(() => initial.get("room") || ""),
     [raw, setData] = useState<Report>(),
@@ -770,6 +773,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           fail(undefined);
           setRooms(list.Rooms);
           setMeetings(list.Meetings ?? []);
+          setAttempts(list.Attempts);
           setData(report);
           stamp(Date.now());
           if (room && !selected) select(room.Room);
@@ -1045,6 +1049,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           </div>
         </header>
         {notifications && !demo && <NotificationHistory token={key} />}
+        {attempts && !error && !demo && <JoinAttempts data={attempts} />}
         {error && (
           <div className="notice">
             {t(error.key, { status: error.status })}{" "}

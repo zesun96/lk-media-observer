@@ -129,6 +129,9 @@ func (j *journal) Scan(ctx context.Context, q Query, fn func(Record)) (bool, err
 		}
 	}
 	for _, e := range j.rows {
+		if q.Attempts != (e.Room == "") {
+			continue
+		}
 		if q.Replay && e.Peer != q.Focus && !(e.Origin == "client" && joins[e.JoinID]) {
 			continue
 		}
