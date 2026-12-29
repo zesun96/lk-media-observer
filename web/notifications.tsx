@@ -14,6 +14,9 @@ const names: Record<string, Message> = {
   LiveKitSFUDown: "opsDown",
   LiveKitTargetMissing: "opsMissing",
   ObserverDown: "opsCollector",
+  ObserverSFUBacklog: "opsSpoolBacklog",
+  ObserverSFUSpoolErrors: "opsSpoolErrors",
+  ObserverSFUDataLoss: "opsSpoolDrops",
   IngestFailures: "opsStorage",
   ClientQualityWarnings: "opsWarning",
   LiveKitRetransmitRatio: "opsRTX",
@@ -32,7 +35,7 @@ export function NotificationHistory({ token }: { token: string }) {
     async function load() {
       try {
         const r = await fetch("/api/notifications", {
-          headers: token ? {Authorization: "Bearer " + token} : {},
+          headers: token ? { Authorization: "Bearer " + token } : {},
           signal: controller.signal,
         });
         if (r.status === 401) return;
@@ -56,14 +59,20 @@ export function NotificationHistory({ token }: { token: string }) {
   if (!items && !failed) return null;
   return (
     <details className="notifications panel">
-      <summary>{t("opsHistory")} · {failed ? t("opsUnavailable") : items?.length}</summary>
+      <summary>
+        {t("opsHistory")} · {failed ? t("opsUnavailable") : items?.length}
+      </summary>
       <p>{items?.length ? t("opsScope") : !failed && t("opsEmpty")}</p>
       <ol>
-        {items?.map(e => (
+        {items?.map((e) => (
           <li key={e.key + e.start + e.state}>
             <time dateTime={e.at}>{new Date(e.at).toLocaleString(lang)}</time>
-            <b className={e.state}>{t(e.state === "resolved" ? "opsResolved" : "opsFiring")}</b>
-            <span>{Object.hasOwn(names, e.name) ? t(names[e.name]) : e.name}</span>
+            <b className={e.state}>
+              {t(e.state === "resolved" ? "opsResolved" : "opsFiring")}
+            </b>
+            <span>
+              {Object.hasOwn(names, e.name) ? t(names[e.name]) : e.name}
+            </span>
             <span>{e.target}</span>
           </li>
         ))}

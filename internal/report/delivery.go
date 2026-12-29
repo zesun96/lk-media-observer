@@ -4,15 +4,13 @@ import (
 	"strconv"
 	"strings"
 
+	"lk-media-observer/internal/store"
 	"lk-media-observer/internal/telemetry"
 )
 
 // Delivery contains observed maxima, not the current state of a disconnected
 // device. Counters are cumulative for one join, so summing samples overcounts.
-type Delivery struct {
-	Joins, Snapshots                                                      int
-	PeakPending, Dropped, StorageErrors, Failures, OldestMS, LongestGapMS int64
-}
+type Delivery = store.Delivery
 
 type queueHealth struct {
 	Delivery

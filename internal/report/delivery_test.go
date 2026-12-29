@@ -1,8 +1,11 @@
 package report
 
 import (
-	"lk-media-observer/internal/telemetry"
+	"context"
 	"testing"
+
+	"lk-media-observer/internal/store"
+	"lk-media-observer/internal/telemetry"
 )
 
 func TestDeliverySummary(t *testing.T) {
@@ -29,5 +32,44 @@ func TestDeliverySummary(t *testing.T) {
 	r.correlate(events, "c", &group{})
 	if r.Delivery != nil {
 		t.Fatal("missing evidence must stay unknown")
+	}
+}
+
+type rollupData struct {
+	store.Store
+	records []store.Record
+}
+
+func (data rollupData) Scan(_ context.Context, _ store.Query, emit func(store.Record)) (bool, error) {
+	for _, r := range data.records {
+		emit(r)
+	}
+	return false, nil
+}
+
+func TestDeliveryRollupDoesNotConsumeEventCapacity(t *testing.T) {
+	data := rollupData{}
+	for _, pair := range [][2]string{{"old", "a"}, {"new", "a"}, {"someone", "b"}} {
+		data.records = append(data.records, store.Record{
+			Row:      telemetry.Row{Room: "R", Peer: pair[0], JoinID: pair[1], Kind: "deliveryStatus", Origin: "client", At: 9000},
+			Delivery: &store.Delivery{Snapshots: 144000, Dropped: 2, PeakPending: 10, LongestGapMS: 4000},
+		})
+	}
+	data.records = append(data.records, store.Record{Row: telemetry.Row{At: 6000, Room: "R", Kind: "reconnecting", Origin: "client", Peer: "third", JoinID: "a", ID: "evt"}})
+	for focus, want := range map[string]int{"": 2, "old": 1, "new": 1, "third": 1, "someone": 1, "absent": 0} {
+		r, err := Analyze(t.Context(), data, store.Query{Room: "R", Focus: focus, From: 1, To: 10000})
+		if err != nil || r.Partial || len(r.Rooms) != 1 || r.Rooms[0].ClientJoins != 2 || r.Rooms[0].Peers != 4 || r.Rooms[0].Reconnects != 1 {
+			t.Fatal(focus, err, r)
+		}
+		if want == 0 {
+			if r.Delivery != nil {
+				t.Fatal(focus, r.Delivery)
+			}
+		} else if r.Delivery == nil || r.Delivery.Joins != want || r.Delivery.Dropped != int64(2*want) || r.Delivery.Snapshots != 144000*want {
+			t.Fatal(focus, r.Delivery)
+		}
+		if present := focus != "absent" && focus != "someone"; present != (len(r.Events) == 1 && r.Events[0].ID == "evt") {
+			t.Fatal(focus, r.Events)
+		}
 	}
 }

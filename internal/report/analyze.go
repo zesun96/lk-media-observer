@@ -42,6 +42,7 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 				summary: summary{Room: e.Room, First: e.At},
 				peers:   map[string]bool{}, clients: map[string]bool{},
 				joins: map[string]bool{}, linked: map[string]bool{},
+				focusJoins: map[string]bool{}, delivery: map[string]queueHealth{},
 				reconnects: map[string]int64{},
 			}
 			groups[e.Room] = g
@@ -64,8 +65,17 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 				if e.JoinID != "" {
 					g.joins[e.JoinID] = true
 					g.linked[e.Peer] = true
+					if e.Peer == peer {
+						g.focusJoins[e.JoinID] = true
+					}
 				}
 			}
+		}
+		if e.Delivery != nil {
+			if e.Delivery.Snapshots > 0 && e.JoinID != "" {
+				g.delivery[e.JoinID] = queueHealth{Delivery: *e.Delivery}
+			}
+			return
 		}
 		if e.Kind != "sample" {
 			if e.Kind == "participant_resumed" {

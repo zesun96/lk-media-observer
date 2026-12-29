@@ -23,6 +23,11 @@ func (out *Report) correlate(events []telemetry.Row, peer string, g *group) {
 	burst := map[int64]map[string]bool{}
 	contextByJoin := map[string]telemetry.Row{}
 	delivery := map[string]queueHealth{}
+	for id, measurement := range g.delivery {
+		if peer == "" || g.focusJoins[id] {
+			delivery[id] = measurement
+		}
+	}
 	for _, e := range events {
 		if e.Kind == "reconnecting" || e.Kind == "signalReconnecting" || e.Kind == "participant_resumed" {
 			key := e.At / 10000
@@ -37,7 +42,7 @@ func (out *Report) correlate(events []telemetry.Row, peer string, g *group) {
 				delete(burst, key)
 			}
 		}
-		if peer != "" && e.Peer != peer && !joins[e.JoinID] {
+		if peer != "" && e.Peer != peer && !joins[e.JoinID] && !g.focusJoins[e.JoinID] {
 			continue
 		}
 		if e.Kind == "deliveryStatus" && e.Origin == "client" {

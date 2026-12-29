@@ -62,7 +62,7 @@ curl -fsS http://127.0.0.1:19090/api/v1/targets
 ## 接入 LiveKit Server
 
 1. 选择 bin/livekit-observed（Linux amd64）或 bin/livekit-observed.exe（Windows amd64）。构建工具通过临时 Go overlay 在 TrackStats 聚合前采集，并在 SendEvent 提取白名单字段，不改动原始源码、原始程序或信令协议。新进程需要沿用原服务的配置、密钥和网络设置。先在测试节点验证。两个环境变量缺一时不启用导出。
-2. 同机启动示例见下。不要在命令行中直接写入密钥。跨主机请使用受控加密通道。采集端有 8192 条队列，每 500 ms 或 500 条批量发送，失败最多尝试三次，丢弃条数记录在服务端日志，强制退出可能损失末尾未发出的数据。
+2. 同机启动示例见下。不要在命令行中直接写入密钥。跨主机请使用受控加密通道。默认使用 8192 条内存队列，每 500 ms 或 500 条批量发送，失败最多尝试三次。为每个 SFU 单独设置绝对路径 `OBSERVER_SPOOL_DIR` 可启用[磁盘补传和告警](operations.zh-CN.md)。强制退出仍可能损失尚未落盘的记录。
 3. 可选 Webhook 通过官方库验签。将签名用的 LIVEKIT_API_KEY 与 LIVEKIT_API_SECRET 以环境文件格式写入权限 0600 的 state/livekit.env，重启 lko-collector。LiveKit 配置 webhook.api_key 和 webhook.urls 指向 http://127.0.0.1:18790/api/webhook。Webhook 和 SFU 事件同屏分来源保留，不应直接相加当作独立入会人数。
 4. 在 LiveKit 中配置 prometheus.port。将 `[{"targets":["127.0.0.1:6789"]}]` 写入 `deploy/targets/livekit.json`，根据实际地址修改。Prometheus 会发现目标。抓取端点只放在受控网络中。规则文件 deploy/rules.yml 包含服务离线、写入失败、质量告警、下行重传比。未连接外部通知渠道。
 5. 可选日志采集使用 `tail -F /path/to/livekit.json.log | bin/log-forward`。输入为每行一个 JSON 的 LiveKit 日志，读取 roomID、participantID、ts 和已识别事件，忽略其他行。仅能转发源日志实际记录的字段。Go 侧事件和指标采用尽力投递。

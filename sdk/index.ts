@@ -134,7 +134,14 @@ export function observeRoom(room: Room, opts: Options) {
     const { pending, dropped, storageErrors, failures } = box.status();
     add("deliveryStatus", {
       source: phase,
-      reason: ["v1", pending, dropped, storageErrors, failures, box.oldestMs()].join("/"),
+      reason: [
+        "v1",
+        pending,
+        dropped,
+        storageErrors,
+        failures,
+        box.oldestMs(),
+      ].join("/"),
     });
   };
   let trace: ReturnType<TraceAdapter> | undefined;

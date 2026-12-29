@@ -43,6 +43,8 @@ type group struct {
 	client         totals
 	peers, clients map[string]bool
 	joins, linked  map[string]bool
+	focusJoins     map[string]bool
+	delivery       map[string]queueHealth
 	reconnects     map[string]int64
 	resumes        int
 }

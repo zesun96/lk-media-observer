@@ -15,6 +15,14 @@ import (
 
 type clickhouse struct{ url, user, password string }
 
+const (
+	scanStats = iota
+	scanEvents
+	scanBuckets
+	scanDirectory
+	scanDelivery
+)
+
 const schema = `CREATE TABLE IF NOT EXISTS observer_events (
 id String, room String, name String, peer String, peerName String, publisher String, joinId String, track String, node String, kind String, origin String, dir String, source String, reason String, platform String, version String, layers String, at Int64, duration Int64, bytes Int64, rtx Int64, padding Int64, packets Int64, lost Int64, nacks Int64, pli Int64, width Int64, height Int64, rtt Float64, jitter Float64, fps Float64
 ) ENGINE=ReplacingMergeTree PARTITION BY toYYYYMMDD(fromUnixTimestamp64Milli(at))
@@ -86,7 +94,7 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 		params.Set("param_focus", q.Focus)
 		joins := "SELECT DISTINCT joinId" + where + " AND origin='client' AND peer={focus:String} AND joinId!=''"
 		sql := "SELECT *" + where + " AND (peer={focus:String} OR (origin='client' AND joinId IN (" + joins + "))) ORDER BY at,id"
-		return c.read(ctx, sql, params, 1, fn)
+		return c.read(ctx, sql, params, scanEvents, fn)
 	}
 	// Aggregate by subscription and by time independently. Returning all raw
 	// samples to Go here would grow with participants × tracks × duration.
@@ -109,7 +117,9 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 	}
 	buckets += " GROUP BY room,origin,dir,lastAt"
 	params.Set("param_step", strconv.FormatInt(q.Step, 10))
-	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' ORDER BY at DESC"}
+	// Keep periodic telemetry outside the event limit. At a 15 s interval
+	// 600 participants can produce 144,000 snapshots in one hour.
+	queries := []string{stat, "SELECT *" + where + " AND kind!='sample' AND kind!='networkTrace' AND kind!='deliveryStatus' ORDER BY at DESC"}
 	if q.Room != "" {
 		// Look up names and publication evidence outside the chart window only
 		// for a single room. Collapse prior subscriptions to a track owner.
@@ -132,7 +142,28 @@ func (c clickhouse) Scan(ctx context.Context, q Query, fn func(Record)) (bool, e
 		}
 		partial = partial || cut
 	}
-	return partial, nil
+	cut, err := c.read(ctx, deliveryQuery(where, q.Room != ""), params, scanDelivery, fn)
+	return partial || cut, err
+}
+
+func deliveryQuery(where string, details bool) string {
+	const projection = `SELECT room,joinId,'deliveryStatus' AS kind,'client' AS origin,groupUniqArray(peer) AS aliases,min(at) AS firstAt,max(at) AS lastAt`
+	where += " AND kind='deliveryStatus' AND origin='client' AND joinId!=''"
+	if !details {
+		return projection + where + " GROUP BY room,joinId"
+	}
+	// Only accept the fields understood by report.recordHealth. Each counter
+	// is unsigned and bounded to 42 bits. Sort across SID changes within a join.
+	return projection + `,
+		count() AS snapshots, max(counters[1]) AS peakPending,
+		max(counters[2]) AS dropped, max(counters[3]) AS storageErrors,
+		max(counters[4]) AS failures, max(counters[5]) AS oldestMS,
+		arrayMax(arrayDifference(arraySort(groupArray(at)))) AS longestGapMS
+	FROM (SELECT room,joinId,peer,at,
+		arrayMap(x -> toUInt64OrZero(x), arraySlice(splitByChar('/',reason),2)) AS counters` +
+		where + ` AND match(reason,'^v1(/[0-9]{1,13}){5}$'))
+	WHERE arrayAll(x -> x < 4398046511104,counters)
+	GROUP BY room,joinId`
 }
 
 func (c clickhouse) read(ctx context.Context, sql string, params url.Values, idx int, fn func(Record)) (bool, error) {
@@ -145,6 +176,8 @@ func (c clickhouse) read(ctx context.Context, sql string, params url.Values, idx
 	for i := 0; ; i++ {
 		var e struct {
 			telemetry.Row
+			Delivery
+			Aliases                       []string
 			FirstAt, LastAt, Observations int64
 		}
 		err = d.Decode(&e)
@@ -158,15 +191,23 @@ func (c clickhouse) read(ctx context.Context, sql string, params url.Values, idx
 			return true, nil
 		}
 		record := Record{Row: e.Row}
-		if idx != 1 {
+		if idx != scanEvents {
 			record.At = e.LastAt
 			record.FirstAt = e.FirstAt
 			record.Observations = e.Observations
-			record.Bucket = idx == 2
-			record.ContextOnly = idx == 3
+			record.Bucket = idx == scanBuckets
+			record.ContextOnly = idx == scanDirectory
 		}
 		if record.Layers == "{}" {
 			record.Layers = ""
+		}
+		if idx == scanDelivery {
+			record.Delivery = &e.Delivery
+			for _, sid := range e.Aliases {
+				record.Peer = sid
+				fn(record)
+			}
+			continue
 		}
 		fn(record)
 	}

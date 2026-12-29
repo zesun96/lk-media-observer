@@ -314,7 +314,7 @@ export function outbox(
     tick: () => {
       if (Date.now() >= retryAt) void flush();
     },
-    oldestMs: () => queue.length ? Math.max(0, Date.now() - queue[0].at) : 0,
+    oldestMs: () => (queue.length ? Math.max(0, Date.now() - queue[0].at) : 0),
     status: () => ({
       pending: queue.length,
       dropped,

@@ -181,6 +181,15 @@ const messages = {
   opsFiring: ["Firing", "触发"],
   opsResolved: ["Resolved", "恢复"],
   opsDown: ["SFU metrics unreachable", "SFU 指标抓取失败"],
+  opsSpoolBacklog: [
+    "SFU delivery delayed by over two minutes",
+    "SFU 积压超过两分钟",
+  ],
+  opsSpoolErrors: [
+    "SFU disk queue error or overflow",
+    "SFU 磁盘队列异常或已满",
+  ],
+  opsSpoolDrops: ["SFU records dropped", "SFU 采集记录丢弃"],
   opsTest: ["Local delivery test", "本机告警投递测试"],
   delivery: ["Client delivery", "客户端采集状态"],
   otherTrace: ["+ Participant {number}", "＋ 参与者 {number}"],

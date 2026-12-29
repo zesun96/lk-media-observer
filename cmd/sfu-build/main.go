@@ -15,6 +15,9 @@ import (
 //go:embed exporter.gotxt
 var exporter []byte
 
+//go:embed spool.go
+var spool []byte
+
 func must(err error) {
 	if err != nil {
 		log.Fatal(err)
@@ -50,6 +53,7 @@ func main() {
 	patch("stats.go", "direction := prometheus.Incoming", "observeStats(t.AnalyticsService,roomID,_roomName,key,stat)\n\t\t")
 	patch("analyticsservice.go", "if a.events == nil {", "observeEvent(a.nodeID,event)\n\t")
 	add("lk_observer.go", exporter)
+	add("lk_observer_queue.go", bytes.Replace(spool, []byte("package main"), []byte("package telemetry"), 1))
 	var modfile string
 	if *restrictTCP {
 		find := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/livekit/mediatransportutil")

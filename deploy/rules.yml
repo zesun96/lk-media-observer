@@ -19,6 +19,16 @@ groups:
       - alert: IngestFailures
         expr: increase(observer_storage_errors_total[2m]) > 0
         labels: {severity: critical}
+      - alert: ObserverSFUBacklog
+        expr: observer_sfu_spool_oldest_seconds > 120
+        for: 30s
+        labels: {severity: warning}
+      - alert: ObserverSFUSpoolErrors
+        expr: increase(observer_sfu_spool_errors_total[5m]) > 0 or (observer_sfu_spool_enabled == 0 and observer_sfu_spool_errors_total > 0)
+        labels: {severity: warning}
+      - alert: ObserverSFUDataLoss
+        expr: increase(observer_sfu_dropped_rows_total[5m]) > 0
+        labels: {severity: critical}
       - alert: ClientQualityWarnings
         expr: increase(observer_warning_samples_total[2m]) >= 5
         labels: {severity: warning}

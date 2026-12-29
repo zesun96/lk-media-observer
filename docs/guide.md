@@ -33,7 +33,7 @@ Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and 
 ## Connect LiveKit Server
 
 1. Build the instrumented server with `go run ./cmd/sfu-build -src ../others/livekit-server -out bin/livekit-observed`. Adjust the source path as needed. The build uses a temporary Go overlay. Test the resulting binary on a staging node with your existing LiveKit configuration.
-2. Set `OBSERVER_URL` to the collector base URL and provide `OBSERVER_INGEST_KEY` in the SFU process environment. Both are required. The exporter queues up to 8,192 records, sends batches of up to 500 every 500 ms or when full, and makes up to three attempts.
+2. Set `OBSERVER_URL` to the collector base URL and provide `OBSERVER_INGEST_KEY` in the SFU process environment. Both are required. The default exporter queues up to 8,192 records, sends batches of up to 500 every 500 ms or when full, and makes up to three attempts. Set `OBSERVER_SPOOL_DIR` to a private, absolute per-process directory to [retry across restarts](sfu-delivery.md).
 3. For lifecycle events, configure LiveKit's `webhook.api_key` and point `webhook.urls` at the collector's `/api/webhook`. Configure the matching API credentials on the collector.
 4. For node metrics, enable `prometheus.port` on the SFU and add the reachable scrape address to `deploy/targets/livekit.json`. For example, use `[{"targets":["127.0.0.1:6789"]}]` when Prometheus and the SFU share a host network. See the [alert rules](../deploy/rules.yml).
 

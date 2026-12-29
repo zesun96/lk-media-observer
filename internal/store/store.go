@@ -20,10 +20,18 @@ type Query struct {
 type Record struct {
 	telemetry.Row
 	FirstAt, Observations int64
-	Bucket                bool
+	// Delivery carries per-join counters for a room report. All SID aliases
+	// of a single join share the same measurements.
+	Delivery *Delivery
+	Bucket   bool
 	// ContextOnly carries known room membership and track ownership from
 	// before the selected interval. It must not contribute to any totals.
 	ContextOnly bool
+}
+
+type Delivery struct {
+	Joins, Snapshots                                                      int
+	PeakPending, Dropped, StorageErrors, Failures, OldestMS, LongestGapMS int64
 }
 
 // Store persists observations and reports whether a scan was truncated.
