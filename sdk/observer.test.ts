@@ -41,8 +41,12 @@ test("only the local display name is captured with explicit opt-in", async (t) =
     rows.map((e) => [e.kind, e.peerName]),
     [
       ["connected", undefined],
+      ["deliveryStatus", undefined],
+      ["deliveryStatus", undefined],
       ["connected", "Guest A"],
+      ["deliveryStatus", undefined],
       ["participantNameChanged", "Guest B"],
+      ["deliveryStatus", undefined],
     ],
   );
   await room.disconnect();
@@ -138,14 +142,18 @@ test("recover, retry without losing a row, rotate participant token and detach",
   await new Promise((r) => setTimeout(r, 0));
   room.emit(RoomEvent.SignalReconnecting);
   room.emit(RoomEvent.Reconnecting);
-  assert.equal(obs.status().pending, 3);
+  assert.equal(obs.status().pending, 4);
   Object.defineProperty(room.localParticipant, "sid", { value: "PA_2" });
   offline = false;
   room.emit(RoomEvent.Reconnected);
   await obs.flush();
   assert.deepEqual(ids, ["PA_1", "PA_2"]);
-  assert.equal(batches[0][1].reason, batches[0][2].reason);
+  assert.equal(batches[0][1].kind, "deliveryStatus");
+  assert.match(batches[0][1].reason, /^v1\/1\/0\/0\/0\/\d+$/);
+  assert.equal(batches[0][2].reason, batches[0][3].reason);
   assert.equal(batches[1][0].kind, "reconnected");
+  assert.equal(batches[1][1].source, "recovery");
+  assert.match(batches[1][1].reason, /^v1\/5\/0\/0\/1\/\d+$/);
   assert.equal(obs.status().pending, 0);
   await obs.stop();
   room.emit(RoomEvent.Reconnecting);

@@ -1,5 +1,7 @@
 # LiveKit Media Observer
 
+[本机告警、采集状态与双路会议](operations.zh-CN.md)
+
 用于自建 LiveKit 的会议观测平台。把客户端和 SFU 事件放在同一条时间线上排查重连，按参与者、轨道和订阅关系定位带宽消耗。
 
 ## 快速启动

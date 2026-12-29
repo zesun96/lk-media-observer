@@ -18,6 +18,7 @@ func TestAccessAndTokens(t *testing.T) {
 	db, _ := store.OpenJournal("")
 	grafana, _ := url.Parse("http://127.0.0.1:13000")
 	cfg := config.Config{IngestKey: "server-key", AdminKey: "console-key", LiveKitKey: "observer", LiveKitSecret: telemetry.NewID(), TrustedIP: "192.168.3.126", Addr: "192.168.3.147:8790", Grafana: grafana, WebDir: t.TempDir()}
+	cfg.NotificationsFile = t.TempDir() + "/notifications.json"
 	h := New(cfg, db)
 	call := func(path, key string, v any, expected int) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(v)
@@ -37,6 +38,9 @@ func TestAccessAndTokens(t *testing.T) {
 	}
 	call("/api/webhook", "bad", map[string]string{}, 401)
 	call("/api/report", "", nil, 401)
+	call("/api/notifications", "", nil, 401)
+	call("/api/notifications", "server-key", nil, 401)
+	call("/api/notifications", "console-key", nil, 200)
 	var initial struct{ From, To int64 }
 	if err := json.Unmarshal(call("/api/report", "console-key", nil, 200).Body.Bytes(), &initial); err != nil || initial.To-initial.From != time.Hour.Milliseconds() {
 		t.Fatal(err, initial)

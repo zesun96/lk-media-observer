@@ -2,9 +2,20 @@ groups:
   - name: lk-observer
     rules:
       - alert: ObserverDown
-        expr: up{job="observer"} == 0
+        expr: up{job="observer"} == 0 or absent(up{job="observer"})
         for: 1m
         labels: {severity: critical}
+      - alert: LiveKitSFUDown
+        expr: up{job="livekit"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: LiveKitTargetMissing
+        expr: max_over_time(up{job="livekit"}[1h]) unless up{job="livekit"}
+        for: 2m
+        labels: {severity: warning}
+      - alert: ObserverNotificationFailures
+        expr: increase(prometheus_notifications_errors_total[5m]) > 0
+        labels: {severity: warning}
       - alert: IngestFailures
         expr: increase(observer_storage_errors_total[2m]) > 0
         labels: {severity: critical}

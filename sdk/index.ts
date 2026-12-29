@@ -32,6 +32,8 @@ export type Diagnostics = {
 export type Options = DeliveryOptions & {
   /** Include the local LiveKit display name on join and changes. Off by default. */
   includeParticipantName?: boolean;
+  /** Report bounded queue health snapshots. Enabled by default. */
+  deliveryHealth?: boolean;
   recorder?: RecorderOptions;
   trace?: TraceAdapter;
   diagnostics?: (emit: (kind: string, fields: object) => void) => Diagnostics;
@@ -124,6 +126,17 @@ export function observeRoom(room: Room, opts: Options) {
     diagnostics = undefined;
   };
   const { flush } = box;
+  let lastHealth = -Infinity;
+  const health = (phase: "start" | "tick" | "stop" | "recovery") => {
+    if (opts.deliveryHealth === false || !sid || stopped) return;
+    if (phase === "tick" && now() - lastHealth < 15000) return;
+    lastHealth = now();
+    const { pending, dropped, storageErrors, failures } = box.status();
+    add("deliveryStatus", {
+      source: phase,
+      reason: ["v1", pending, dropped, storageErrors, failures, box.oldestMs()].join("/"),
+    });
+  };
   let trace: ReturnType<TraceAdapter> | undefined;
   try {
     trace = opts.trace?.(room, add);
@@ -171,6 +184,7 @@ export function observeRoom(room: Room, opts: Options) {
         void recording.tick();
       }
       add("connected", displayName());
+      health("start");
       void flush();
     } catch (e) {
       opts.onError?.(e);
@@ -209,6 +223,7 @@ export function observeRoom(room: Room, opts: Options) {
         duration: since === undefined ? 0 : Math.round(now() - since),
         reason: reason === undefined ? "" : String(reason),
       });
+      if (event === RoomEvent.Reconnected) health("recovery");
       since = undefined;
       baselines.clear();
       paths.clear();
@@ -388,6 +403,7 @@ export function observeRoom(room: Room, opts: Options) {
   const timer = setInterval(
     () => {
       void sample();
+      health("tick");
       box.tick();
     },
     Math.max(1000, opts.intervalMs ?? 5000),
@@ -403,6 +419,7 @@ export function observeRoom(room: Room, opts: Options) {
       if (stopped) return;
       trace?.close();
       recording?.close();
+      health("stop");
       stopped = true;
       resetDiagnostics();
       clearInterval(timer);

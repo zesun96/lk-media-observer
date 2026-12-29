@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lk-media-observer/internal/config"
+	"lk-media-observer/internal/notifications"
 	"lk-media-observer/internal/store"
 )
 
@@ -55,8 +56,22 @@ func (a *server) trustedRequest(r *http.Request) bool {
 func (a *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		respond(w, map[string]bool{"demo": a.cfg.Demo, "auth": a.cfg.AdminKey != "" && !a.trustedRequest(r), "grafana": a.trustedRequest(r) && a.cfg.Grafana != nil, "lab": a.trustedRequest(r) && a.cfg.Lab != nil})
+		respond(w, map[string]bool{"demo": a.cfg.Demo, "auth": a.cfg.AdminKey != "" && !a.trustedRequest(r), "grafana": a.trustedRequest(r) && a.cfg.Grafana != nil, "lab": a.trustedRequest(r) && a.cfg.Lab != nil, "notifications": a.cfg.NotificationsFile != "" && !a.cfg.Demo})
 	})
+	if a.cfg.NotificationsFile != "" && !a.cfg.Demo {
+		mux.HandleFunc("GET /api/notifications", func(w http.ResponseWriter, r *http.Request) {
+			if a.cfg.AdminKey != "" && !equal(a.cfg.AdminKey, bearer(r)) && !a.trustedRequest(r) {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			items, err := notifications.Read(a.cfg.NotificationsFile)
+			if err != nil {
+				http.Error(w, "notification history unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			respond(w, items)
+		})
+	}
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		fmt.Fprintf(w, "observer_rows_total %d\nobserver_rejected_total %d\nobserver_storage_errors_total %d\nobserver_warning_samples_total %d\n", a.accepted.Load(), a.rejected.Load(), a.failures.Load(), a.alerts.Load())

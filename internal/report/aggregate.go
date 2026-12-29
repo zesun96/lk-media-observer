@@ -70,6 +70,8 @@ type Report struct {
 	From, To, Step int64
 	Partial        bool
 	Rooms          []*summary
+	Meetings       []Meeting `json:",omitempty"`
+	Delivery       *Delivery `json:",omitempty"`
 	PeerNames      map[string]string
 	Edges          []*edge
 	Events         []telemetry.Row

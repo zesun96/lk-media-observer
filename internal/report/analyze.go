@@ -138,6 +138,9 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 		}
 		return out.Rooms[i].Last > out.Rooms[j].Last
 	})
+	if q.Room == "" && !partial {
+		out.Meetings = dualMeetings(groups)
+	}
 	g := groups[q.Room]
 	if g == nil {
 		return out, nil

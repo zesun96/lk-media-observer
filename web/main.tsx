@@ -9,6 +9,7 @@ import {
 } from "./i18n";
 import { localizeReport, roomDisplayName } from "./report-language";
 import "./style.css";
+import { NotificationHistory } from "./notifications";
 
 type Room = Totals & {
   Room: string;
@@ -52,7 +53,26 @@ type Event = {
   version?: string;
   duration?: number;
 };
+type Meeting = {
+  ID: string;
+  Legs: { Room: string; Path: "A" | "B" }[];
+  Admissions: number;
+  Paired: number;
+  Up: number;
+  Down: number;
+};
 type Report = {
+  Meetings?: Meeting[];
+  Delivery?: {
+    Joins: number;
+    Snapshots: number;
+    PeakPending: number;
+    Dropped: number;
+    StorageErrors: number;
+    Failures: number;
+    OldestMS: number;
+    LongestGapMS: number;
+  };
   PeerNames?: Record<string, string>;
   Rooms: Room[];
   Step: number;
@@ -655,17 +675,20 @@ function App({ demoRoute }: { demoRoute: boolean }) {
   const [captureSpan, setCaptureSpan] = useState(90);
   const [exporting, setExporting] = useState(false);
   const [grafana, setGrafana] = useState(false);
+  const [notifications, setNotifications] = useState(false);
   useEffect(() => {
     fetch("/healthz")
       .then((r) => r.json())
       .then((v) => {
         setGrafana(v.grafana);
+        setNotifications(!!v.notifications);
         setLab(!!v.lab);
         if (v.demo) preview(true);
       })
       .catch(() => {});
   }, []);
   const [source, setSource] = useState("");
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]),
     [selected, select] = useState(() => initial.get("room") || ""),
     [raw, setData] = useState<Report>(),
@@ -744,6 +767,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         if (!off) {
           fail(undefined);
           setRooms(list.Rooms);
+          setMeetings(list.Meetings ?? []);
           setData(report);
           stamp(Date.now());
           if (room && !selected) select(room.Room);
@@ -829,14 +853,23 @@ function App({ demoRoute }: { demoRoute: boolean }) {
       setExporting(false);
     }
   }
-  const visible = useMemo(
-    () =>
-      rooms.filter((r) =>
-        (roomDisplayName(r, language, demo) + r.Room + r.Node)
-          .toLowerCase()
-          .includes(filter.toLowerCase()),
-      ),
-    [filter, rooms, language, demo],
+  const directory = useMemo(() => {
+    const pairs = new Map<string, Meeting>();
+    for (const meeting of meetings)
+      for (const leg of meeting.Legs) pairs.set(leg.Room, meeting);
+    const entries = new Map<string, { room: Room; pair?: Meeting; text: string }>();
+    for (const r of rooms) {
+      const pair = pairs.get(r.Room);
+      const id = pair?.ID ?? r.Room;
+      const entry = entries.get(id) ?? { room: r, pair, text: "" };
+      entry.text += " " + [roomDisplayName(r, language, demo), r.Room, r.Node].join(" ");
+      if (r.Room === room?.Room) entry.room = r;
+      entries.set(id, entry);
+    }
+    return { entries: Array.from(entries.values()), pair: pairs.get(room?.Room ?? "") };
+  }, [rooms, meetings, room?.Room, language, demo]);
+  const visible = directory.entries.filter((r) =>
+    r.text.toLowerCase().includes(filter.toLowerCase()),
   );
   return (
     <main>
@@ -855,7 +888,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           Observer
         </div>
         <div className="sideHead">
-          {t("roomList")} <b>{rooms.length}</b>
+          {t("roomList")} <b>{directory.entries.length}</b>
         </div>
         {lab && (
           <small className="lab-note">
@@ -870,10 +903,10 @@ function App({ demoRoute }: { demoRoute: boolean }) {
           onChange={(e) => search(e.target.value)}
         />
         <div className="rooms">
-          {visible.map((r) => (
+          {visible.map(({room: r, pair}) => (
             <button
               className={r.Room === room?.Room ? "active" : ""}
-              key={r.Room}
+              key={pair?.ID ?? r.Room}
               onClick={() => {
                 select(r.Room);
                 focus("");
@@ -881,9 +914,9 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             >
               <strong>{roomDisplayName(r, language, demo) || r.Room}</strong>
               <small>
-                {t("roomTraffic", {
-                  joins: r.Sessions ?? r.Peers,
-                  bytes: size(r.Down),
+                {t(pair ? "dualTraffic" : "roomTraffic", {
+                  joins: pair?.Admissions ?? r.Sessions ?? r.Peers,
+                  bytes: size(pair?.Down ?? r.Down),
                 })}
               </small>
             </button>
@@ -992,6 +1025,7 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             <button onClick={() => refresh(tick + 1)}>{t("refresh")}</button>
           </div>
         </header>
+        {notifications && !demo && <NotificationHistory token={key} />}
         {error && (
           <div className="notice">
             {t(error.key, { status: error.status })}{" "}
@@ -1010,6 +1044,36 @@ function App({ demoRoute }: { demoRoute: boolean }) {
         )}
         {room && data ? (
           <>
+            {directory.pair && (
+              <section className="panel notifications" data-testid="dual-meeting">
+                <strong>{t("dualMeeting")}</strong>
+                <p>{t("dualSummary", {
+                  joins: directory.pair.Admissions,
+                  paired: directory.pair.Paired,
+                  up: size(directory.pair.Up),
+                  down: size(directory.pair.Down),
+                })}</p>
+                <div className="row wrap">
+                  {directory.pair.Legs.map((leg) => (
+                    <button key={leg.Room} aria-pressed={room.Room === leg.Room}
+                      disabled={room.Room === leg.Room}
+                      onClick={() => {select(leg.Room);focus("");}}>
+                      {leg.Path} · {leg.Room}
+                    </button>
+                  ))}
+                </div>
+                <small>{t("dualDetail")}</small>
+              </section>
+            )}
+            {data.Delivery && (
+              <details className="panel notifications" data-testid="delivery">
+                <summary>
+                  {t("delivery")} · {t("deliveryCounts", data.Delivery)}
+                </summary>
+                <p>{t("deliveryEvidence", data.Delivery)}</p>
+                <small>{t("deliveryLimits")}</small>
+              </details>
+            )}
             <div className="row wrap title">
               <div>
                 <h1>{room.Name || room.Room}</h1>

@@ -18,6 +18,7 @@ type Config struct {
 	LiveKitKey, LiveKitSecret                         string
 	Demo, ParticipantNames                            bool
 	JournalFile                                       string
+	NotificationsFile                                 string
 	ClickHouseURL, ClickHouseUser, ClickHousePassword string
 }
 
@@ -41,6 +42,7 @@ func Load(args []string) (Config, error) {
 		LiveKitKey:         os.Getenv("LIVEKIT_API_KEY"),
 		LiveKitSecret:      os.Getenv("LIVEKIT_API_SECRET"),
 		JournalFile:        env("OBSERVER_FILE", "data/records.jsonl"),
+		NotificationsFile:  os.Getenv("OBSERVER_NOTIFICATIONS_FILE"),
 		ClickHouseURL:      os.Getenv("CLICKHOUSE_URL"),
 		ClickHouseUser:     env("CLICKHOUSE_USER", "default"),
 		ClickHousePassword: os.Getenv("CLICKHOUSE_PASSWORD"),
