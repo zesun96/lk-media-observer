@@ -836,8 +836,8 @@
     },
     {
       "id": 16,
-      "title": "Gateway drain state",
-      "description": "A value of 1 means the gateway rejects new signaling requests for maintenance and preserves existing connections. Check directory and worker health separately when the value is 0.",
+      "title": "Gateway and SFU maintenance",
+      "description": "At 1 a gateway declines new signaling or an SFU stops taking new rooms. Existing rooms can still accept joins. SFU values show the maximum across fresh gateway probes. Check versions and health for missing data.",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -884,7 +884,12 @@
         {
           "refId": "A",
           "expr": "lk_mesh_edge_draining{mesh_role=\"edge\"}",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "Gateway · {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (mesh_plane, region, node) (lk_mesh_edge_target_draining{mesh_role=\"edge\"})",
+          "legendFormat": "SFU · {{mesh_plane}} · {{region}} · {{node}}"
         }
       ]
     }

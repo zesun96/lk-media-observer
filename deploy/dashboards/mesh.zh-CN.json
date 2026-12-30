@@ -836,8 +836,8 @@
     },
     {
       "id": 16,
-      "title": "入口维护状态",
-      "description": "1 表示入口正在排空，拒绝新的信令请求并保留现有连接。0 表示未主动排空，实际能否入会还需检查目录及媒体节点。",
+      "title": "网关与 SFU 维护状态",
+      "description": "值为 1 时，网关拒绝新信令，SFU 停止承接新房间。现有房间可继续入会。SFU 取各网关最近有效探测的最大值。无读数时请核对版本和节点健康。",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -884,7 +884,12 @@
         {
           "refId": "A",
           "expr": "lk_mesh_edge_draining{mesh_role=\"edge\"}",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "网关 · {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (mesh_plane, region, node) (lk_mesh_edge_target_draining{mesh_role=\"edge\"})",
+          "legendFormat": "SFU · {{mesh_plane}} · {{region}} · {{node}}"
         }
       ]
     }

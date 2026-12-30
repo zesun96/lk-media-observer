@@ -41,6 +41,7 @@ assert.deepEqual(
     'lk_mesh_edge_active_upgrades{mesh_role="edge"}',
     'lk_mesh_edge_signal_requests{mesh_role="edge"}',
     'lk_mesh_edge_draining{mesh_role="edge"}',
+    'max by (mesh_plane, region, node) (lk_mesh_edge_target_draining{mesh_role="edge"})',
   ],
 );
 assert.equal(mesh.panels[15].fieldConfig.defaults.max, 1);
