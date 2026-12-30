@@ -28,12 +28,22 @@ assert.equal(english.refresh, chinese.refresh);
 assert.equal(english.uid, "lk-observer");
 assert.doesNotMatch(JSON.stringify(english.panels), /\p{Script=Han}/u);
 for (const p of chinese.panels) assert.match(p.title, /\p{Script=Han}/u);
-assert.deepEqual(layout(mesh, meshChinese, 14), layout(meshChinese, mesh, 14));
+assert.deepEqual(layout(mesh, meshChinese, 16), layout(meshChinese, mesh, 16));
 assert.match(
   mesh.panels[12].targets[0].expr,
   /lk_mesh_lease_renewals_total.*result!="ok"/,
 );
 assert.match(mesh.panels[13].targets[0].expr, /lk_mesh_room_fences_total/);
+assert.match(mesh.panels[9].targets[2].expr, /lk_mesh_edge_drain_refused_total/);
+assert.deepEqual(
+  mesh.panels.slice(14).flatMap((p) => p.targets.map((t) => t.expr)),
+  [
+    'lk_mesh_edge_active_upgrades{mesh_role="edge"}',
+    'lk_mesh_edge_signal_requests{mesh_role="edge"}',
+    'lk_mesh_edge_draining{mesh_role="edge"}',
+  ],
+);
+assert.equal(mesh.panels[15].fieldConfig.defaults.max, 1);
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "sfu").length, 2);
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "edge").length, 1);
 for (const t of reserve) {

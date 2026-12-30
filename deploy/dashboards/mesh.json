@@ -510,7 +510,7 @@
     {
       "id": 10,
       "title": "Routing failures per minute",
-      "description": "Unavailable routes and directory lookup failures. Inspect the client join attempt for the final outcome.",
+      "description": "Missing routes, directory lookup errors and maintenance refusals. Inspect the client join attempt for the final outcome.",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -561,6 +561,11 @@
           "refId": "B",
           "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_directory_errors_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · Directory"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_drain_refused_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Draining"
         }
       ]
     },
@@ -769,6 +774,117 @@
           "refId": "A",
           "expr": "sum by(mesh_plane,mesh_region,directory,reason) (increase(lk_mesh_room_fences_total{mesh_role=\"sfu\"}[1m]))",
           "legendFormat": "{{mesh_plane}} / {{mesh_region}} / {{directory}} / {{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Signaling connections by gateway",
+      "description": "Requests include WebSocket attempts and established sessions. Check the spare gateway and wait for zero requests on the drained gateway before stopping it.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lk_mesh_edge_active_upgrades{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · WebSocket"
+        },
+        {
+          "refId": "B",
+          "expr": "lk_mesh_edge_signal_requests{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · All requests"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Gateway drain state",
+      "description": "A value of 1 means the gateway rejects new signaling requests for maintenance and preserves existing connections. Check directory and worker health separately when the value is 0.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          },
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lk_mesh_edge_draining{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}}"
         }
       ]
     }

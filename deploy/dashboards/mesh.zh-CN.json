@@ -510,7 +510,7 @@
     {
       "id": 10,
       "title": "每分钟选路失败次数",
-      "description": "无法选到节点或查询目录失败。最终结果请核对客户端的入会尝试。",
+      "description": "无法选到节点、查询目录失败或维护期间拒绝新请求。最终结果请核对客户端的入会尝试。",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -561,6 +561,11 @@
           "refId": "B",
           "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_directory_errors_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · 目录错误"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_drain_refused_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 维护拒接"
         }
       ]
     },
@@ -769,6 +774,117 @@
           "refId": "A",
           "expr": "sum by(mesh_plane,mesh_region,directory,reason) (increase(lk_mesh_room_fences_total{mesh_role=\"sfu\"}[1m]))",
           "legendFormat": "{{mesh_plane}} / {{mesh_region}} / {{directory}} / {{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "各入口的信令连接",
+      "description": "信令请求包括正在处理的 WebSocket 升级请求及长连接。确认备用入口可用，当前入口已排空且请求数归零后再维护。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lk_mesh_edge_active_upgrades{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · WebSocket"
+        },
+        {
+          "refId": "B",
+          "expr": "lk_mesh_edge_signal_requests{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · 全部请求"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "入口维护状态",
+      "description": "1 表示入口正在排空，拒绝新的信令请求并保留现有连接。0 表示未主动排空，实际能否入会还需检查目录及媒体节点。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          },
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lk_mesh_edge_draining{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}}"
         }
       ]
     }

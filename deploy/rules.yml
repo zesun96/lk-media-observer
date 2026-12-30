@@ -58,6 +58,12 @@ groups:
         expr: max without(path) (lk_mesh_path_up{mesh_role="sfu"}) == 0
         for: 30s
         labels: {severity: critical}
+      - alert: MeshAllGatewaysDraining
+        expr: sum by (mesh_plane,mesh_region) (lk_mesh_edge_draining{mesh_role="edge"} and on(job,instance,mesh_plane,mesh_region) (up{mesh_role="edge"} == 1)) == count by (mesh_plane,mesh_region) (up{mesh_role="edge"})
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "All monitored gateways in a region have stopped taking new calls for maintenance"
       - alert: MeshRoomFenced
         expr: sum by (mesh_plane,mesh_region,directory,reason) (increase(lk_mesh_room_fences_total{mesh_role="sfu"}[2m])) > 0
         labels: {severity: warning}
