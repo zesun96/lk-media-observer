@@ -61,6 +61,7 @@ const playbackStates = new Map<string, Message>([
   ["restored", "outputRestored"],
   ["ended", "outputEnded"],
 ]);
+type PlaybackPaths = { A: number; B: number; Mixed: number };
 type Meeting = {
   ID: string;
   Legs: { Room: string; Path: "A" | "B" }[];
@@ -74,6 +75,8 @@ type Meeting = {
     StartedSingle: number;
     VideoSwitches: number;
     AudioSwitches: number;
+    VideoPaths?: PlaybackPaths;
+    AudioPaths?: PlaybackPaths;
     Degraded: number;
     Restored: number;
     MaxFrameGapMs: number;
@@ -597,6 +600,7 @@ function Table({
                           {e.kind} ↗
                         </button>
                       ) : e.kind === "playbackState" ||
+                        e.kind === "playbackSelection" ||
                         e.kind === "playbackSwitch" ? (
                         t(e.kind)
                       ) : tab === 5 && isTrace(e) ? (
@@ -615,10 +619,16 @@ function Table({
                   </td>
                   <td>{link(e.peer || "")}</td>
                   <td>
-                    {e.kind === "playbackSwitch"
+                    {e.kind === "playbackSwitch" ||
+                    e.kind === "playbackSelection"
                       ? t(
                           e.source === "audio" ? "outputAudio" : "outputVideo",
-                          { path: e.reason || "—" },
+                          {
+                            path:
+                              e.reason === "mixed"
+                                ? t("mixedPaths")
+                                : e.reason || "—",
+                          },
                         )
                       : e.kind === "playbackState"
                         ? t(
@@ -1179,6 +1189,31 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                         </span>
                       )}
                     </div>
+                    {(directory.pair.Playback.VideoPaths ||
+                      directory.pair.Playback.AudioPaths) && (
+                      <div
+                        className="row wrap choices"
+                        data-testid="playback-selections"
+                      >
+                        <b>{t("lastSelections")}</b>
+                        {directory.pair.Playback.VideoPaths && (
+                          <span>
+                            {t(
+                              "selectedVideo",
+                              directory.pair.Playback.VideoPaths,
+                            )}
+                          </span>
+                        )}
+                        {directory.pair.Playback.AudioPaths && (
+                          <span>
+                            {t(
+                              "selectedAudio",
+                              directory.pair.Playback.AudioPaths,
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <small>{t("playbackLimit")}</small>
                   </div>
                 )}

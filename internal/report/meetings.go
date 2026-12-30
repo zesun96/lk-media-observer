@@ -124,7 +124,11 @@ func dualMeetings(groups map[string]*group) []Meeting {
 		sort.Strings(sids)
 		m := Meeting{ID: "dual-" + sids[0]}
 		seen := map[string]int{}
-		viewers := map[string]bool{}
+		type viewer struct {
+			measured     bool
+			video, audio selectedPath
+		}
+		viewers := map[string]viewer{}
 		for _, sid := range sids {
 			g := groups[sid]
 			m.Up += g.Up
@@ -136,7 +140,11 @@ func dualMeetings(groups map[string]*group) []Meeting {
 						m.Playback = &Playback{}
 					}
 					m.Playback.merge(p)
-					viewers[tag] = viewers[tag] || p.VideoViewers > 0
+					record := viewers[tag]
+					record.measured = record.measured || p.VideoViewers > 0
+					record.video.merge(p.video)
+					record.audio.merge(p.audio)
+					viewers[tag] = record
 				}
 				if path == "A" {
 					seen[tag] |= 1
@@ -146,9 +154,11 @@ func dualMeetings(groups map[string]*group) []Meeting {
 			}
 		}
 		m.Admissions = len(seen)
-		for _, video := range viewers {
+		for _, record := range viewers {
 			m.Playback.Viewers++
-			if video {
+			record.video.count(&m.Playback.VideoPaths)
+			record.audio.count(&m.Playback.AudioPaths)
+			if record.measured {
 				m.Playback.VideoViewers++
 			}
 		}

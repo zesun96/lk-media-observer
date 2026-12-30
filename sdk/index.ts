@@ -33,6 +33,12 @@ export type JoinFailure =
   "timeout" | "authorization" | "offline" | "transport" | "unknown";
 /** One event from the final playback output, recorded on a single live leg. */
 export type PlaybackEvent =
+  | {
+      type: "selection";
+      media: "audio" | "video";
+      path: "A" | "B" | "mixed";
+      checkpoint?: boolean;
+    }
   | { type: "switch"; media: "audio" | "video"; path: "A" | "B" }
   | {
       type: "state";
@@ -508,6 +514,22 @@ export function observeRoom(room: Room, opts: Options) {
         !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId)
       )
         return false;
+      if (
+        event?.type === "selection" &&
+        (event.media === "audio" || event.media === "video") &&
+        (event.path === "A" || event.path === "B" || event.path === "mixed") &&
+        (event.checkpoint === undefined ||
+          typeof event.checkpoint === "boolean")
+      ) {
+        add(
+          event.checkpoint ? "playbackSelectionSample" : "playbackSelection",
+          {
+            source: event.media,
+            reason: event.path,
+          },
+        );
+        return true;
+      }
       if (
         event?.type === "switch" &&
         (event.media === "audio" || event.media === "video") &&

@@ -187,6 +187,17 @@ const messages = {
   ],
   playbackState: ["Playback protection", "播放保护状态"],
   playbackSwitch: ["Playback switch", "播放路径切换"],
+  playbackSelection: ["Selected feed", "播放选路"],
+  mixedPaths: ["Mixed", "混合"],
+  lastSelections: ["Last reported per viewer", "每位观众最近上报的选路"],
+  selectedVideo: [
+    "Video · A {A} / B {B} / Mixed {Mixed}",
+    "视频 · A {A} / B {B} / 混合 {Mixed}",
+  ],
+  selectedAudio: [
+    "Audio · A {A} / B {B} / Mixed {Mixed}",
+    "音频 · A {A} / B {B} / 混合 {Mixed}",
+  ],
   outputAudio: ["Audio → {path}", "音频 → {path}"],
   outputVideo: ["Video → {path}", "视频 → {path}"],
   outputProtected: ["Both paths ready", "双路已就绪"],

@@ -1,0 +1,36 @@
+[
+  {
+    "targets": [
+      "127.0.0.1:21604"
+    ],
+    "labels": {
+      "mesh_plane": "reserve",
+      "mesh_region": "reserve",
+      "mesh_role": "edge",
+      "job": "mesh-edge",
+      "instance": "reserve/reserve-edge"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21620"
+    ],
+    "labels": {
+      "mesh_plane": "reserve",
+      "mesh_region": "reserve",
+      "mesh_role": "sfu",
+      "instance": "reserve/reserve1"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21621"
+    ],
+    "labels": {
+      "mesh_plane": "reserve",
+      "mesh_region": "reserve",
+      "mesh_role": "sfu",
+      "instance": "reserve/reserve2"
+    }
+  }
+]

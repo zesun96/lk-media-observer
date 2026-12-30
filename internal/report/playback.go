@@ -11,6 +11,43 @@ type Playback struct {
 	Degraded, Restored           int
 	VideoSwitches, AudioSwitches int
 	MaxFrameGapMs                int64
+	VideoPaths                   *PlaybackPaths `json:",omitempty"`
+	AudioPaths                   *PlaybackPaths `json:",omitempty"`
+	video, audio                 selectedPath
+}
+
+// PlaybackPaths counts each viewer's most recent valid choice in the
+// window. A gallery can render different publishers through different legs.
+type PlaybackPaths struct{ A, B, Mixed int }
+
+type selectedPath struct {
+	at    int64
+	value string
+}
+
+func (s *selectedPath) merge(other selectedPath) {
+	if other.at > s.at {
+		*s = other
+	} else if other.at == s.at && other.value != s.value && other.at > 0 {
+		s.value = "mixed"
+	}
+}
+
+func (s selectedPath) count(p **PlaybackPaths) {
+	if s.at == 0 {
+		return
+	}
+	if *p == nil {
+		*p = &PlaybackPaths{}
+	}
+	switch s.value {
+	case "A":
+		(*p).A++
+	case "B":
+		(*p).B++
+	case "mixed":
+		(*p).Mixed++
+	}
 }
 
 func (p *Playback) merge(other Playback) {
@@ -30,6 +67,19 @@ func (g *group) recordPlayback(row telemetry.Row) {
 	tag := m[1]
 	p := g.playback[tag]
 	switch row.Kind {
+	case "playbackSelection", "playbackSelectionSample":
+		if row.At <= 0 || row.Duration != 0 || (row.Reason != "A" && row.Reason != "B" && row.Reason != "mixed") {
+			return
+		}
+		choice := selectedPath{at: row.At, value: row.Reason}
+		switch row.Source {
+		case "video":
+			p.video.merge(choice)
+		case "audio":
+			p.audio.merge(choice)
+		default:
+			return
+		}
 	case "playbackSwitch":
 		if row.Reason != "A" && row.Reason != "B" {
 			return

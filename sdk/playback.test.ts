@@ -47,6 +47,32 @@ test("playback reports stay within a connected protected admission", async (t) =
     } as PlaybackEvent),
   );
   assert.ok(h.playback({ type: "switch", media: "audio", path: "B" }));
+  assert.ok(h.playback({ type: "selection", media: "video", path: "mixed" }));
+  assert.ok(
+    h.playback({
+      type: "selection",
+      media: "audio",
+      path: "A",
+      checkpoint: true,
+    }),
+  );
+  assert.equal(
+    h.playback({
+      type: "selection",
+      media: "video",
+      path: "other",
+    } as unknown as PlaybackEvent),
+    false,
+  );
+  assert.equal(
+    h.playback({
+      type: "selection",
+      media: "audio",
+      path: "B",
+      checkpoint: 1,
+    } as unknown as PlaybackEvent),
+    false,
+  );
   assert.ok(h.playback({ type: "state", state: "restored" }));
   assert.ok(
     h.playback({ type: "state", state: "checkpoint", maxFrameGapMs: 118 }),
@@ -64,6 +90,8 @@ test("playback reports stay within a connected protected admission", async (t) =
     [
       ["playbackState", "video", "degraded", 102],
       ["playbackSwitch", "audio", "B", undefined],
+      ["playbackSelection", "video", "mixed", undefined],
+      ["playbackSelectionSample", "audio", "A", undefined],
       ["playbackState", "audio", "restored", undefined],
       ["playbackState", "video", "checkpoint", 118],
     ],
