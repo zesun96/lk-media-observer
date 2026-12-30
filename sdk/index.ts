@@ -34,6 +34,11 @@ export type JoinFailure =
 /** One event from the final playback output, recorded on a single live leg. */
 export type PlaybackEvent =
   | {
+      type: "gap";
+      durationMs: number;
+      evidence: "background" | "late-timer" | "input-gap" | "output-gap";
+    }
+  | {
       type: "selection";
       media: "audio" | "video";
       path: "A" | "B" | "mixed";
@@ -514,6 +519,23 @@ export function observeRoom(room: Room, opts: Options) {
         !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId)
       )
         return false;
+      if (event?.type === "gap") {
+        if (
+          !Number.isInteger(event.durationMs) ||
+          event.durationMs < 450 ||
+          event.durationMs > 86400000 ||
+          !["background", "late-timer", "input-gap", "output-gap"].includes(
+            event.evidence,
+          )
+        )
+          return false;
+        add("playbackLongGap", {
+          source: "video",
+          reason: event.evidence,
+          duration: event.durationMs,
+        });
+        return true;
+      }
       if (
         event?.type === "selection" &&
         (event.media === "audio" || event.media === "video") &&

@@ -61,6 +61,12 @@ const playbackStates = new Map<string, Message>([
   ["restored", "outputRestored"],
   ["ended", "outputEnded"],
 ]);
+const gapReasons = new Map<string, Message>([
+  ["background", "gapBackground"],
+  ["late-timer", "gapTimer"],
+  ["input-gap", "gapInput"],
+  ["output-gap", "gapOutput"],
+]);
 type PlaybackPaths = { A: number; B: number; Mixed: number };
 type Meeting = {
   ID: string;
@@ -80,6 +86,13 @@ type Meeting = {
     Degraded: number;
     Restored: number;
     MaxFrameGapMs: number;
+    LongGaps?: {
+      Background: number;
+      LateTimer: number;
+      InputGap: number;
+      OutputGap: number;
+      MaxMs: number;
+    };
   };
 };
 type Report = {
@@ -600,6 +613,7 @@ function Table({
                           {e.kind} ↗
                         </button>
                       ) : e.kind === "playbackState" ||
+                        e.kind === "playbackLongGap" ||
                         e.kind === "playbackSelection" ||
                         e.kind === "playbackSwitch" ? (
                         t(e.kind)
@@ -630,13 +644,15 @@ function Table({
                                 : e.reason || "—",
                           },
                         )
-                      : e.kind === "playbackState"
-                        ? t(
-                            playbackStates.get(e.reason || "") ??
-                              "playbackState",
-                          )
-                        : [e.reason, e.track].filter(Boolean).join(" · ") ||
-                          "—"}
+                      : e.kind === "playbackLongGap"
+                        ? t(gapReasons.get(e.reason || "") ?? "playbackLongGap")
+                        : e.kind === "playbackState"
+                          ? t(
+                              playbackStates.get(e.reason || "") ??
+                                "playbackState",
+                            )
+                          : [e.reason, e.track].filter(Boolean).join(" · ") ||
+                            "—"}
                   </td>
                   <td>{e.duration ? e.duration + " ms" : "—"}</td>
                   <td>
@@ -1212,6 +1228,20 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                             )}
                           </span>
                         )}
+                      </div>
+                    )}
+                    {directory.pair.Playback.LongGaps && (
+                      <div
+                        className="row wrap choices"
+                        data-testid="playback-gaps"
+                      >
+                        <b>
+                          {t("gapSamples", directory.pair.Playback.LongGaps)}
+                        </b>
+                        <span>
+                          {t("gapSummary", directory.pair.Playback.LongGaps)}
+                        </span>
+                        <small>{t("gapNote")}</small>
                       </div>
                     )}
                     <small>{t("playbackLimit")}</small>

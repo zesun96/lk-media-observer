@@ -59,3 +59,51 @@ func TestLatestSelectionPerViewer(t *testing.T) {
 		t.Fatal("time ties must be independent of query order")
 	}
 }
+
+func TestLongGapsAcrossLegs(t *testing.T) {
+	db, err := store.OpenJournal("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []telemetry.Row{}
+	add := func(leg, tag, reason string, duration int64) {
+		n := len(rows)
+		rows = append(rows, telemetry.Row{
+			ID: string(rune('a' + n)), At: 100 + int64(n), Room: "RM_" + leg, Name: "lm-p-test",
+			Peer: "PA_" + leg + tag, Origin: "client", Source: "video", Kind: "playbackLongGap",
+			JoinID:   "md1_" + strings.Repeat(tag, 22) + "_" + leg + "_" + strings.Repeat("a", 32),
+			Duration: duration, Reason: reason,
+		})
+	}
+	add("A", "a", "input-gap", 450)
+	add("A", "a", "input-gap", 1020)
+	add("B", "a", "late-timer", 671)
+	add("B", "b", "background", 750)
+	add("A", "b", "output-gap", 845)
+	add("B", "c", "unknown", 1000)
+	add("B", "c", "background", 449)
+	add("B", "c", "background", 86400001)
+	add("A", "c", "background", 2000)
+	rows[len(rows)-1].Source = "audio"
+	add("B", "d", "background", 1600)
+	rows[len(rows)-1].Origin = "sfu"
+	add("A", "e", "late-timer", 9000)
+	rows[len(rows)-1].JoinID = "unprotected"
+	if err := db.Insert(t.Context(), rows); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Analyze(t.Context(), db, store.Query{From: 90, To: 120})
+	if err != nil || len(report.Meetings) != 1 {
+		t.Fatalf("expected one meeting: %v %+v", err, report.Meetings)
+	}
+	stats := report.Meetings[0].Playback
+	if stats == nil || stats.VideoViewers != 2 || stats.Viewers != 2 || stats.MaxFrameGapMs != 1020 || stats.LongGaps == nil ||
+		*stats.LongGaps != (PlaybackGaps{Background: 1, LateTimer: 1, InputGap: 2, OutputGap: 1, MaxMs: 1020}) {
+		t.Fatalf("playback evidence %+v", stats)
+	}
+	one, err := Analyze(t.Context(), db, store.Query{From: 102, To: 103})
+	if err != nil || len(one.Meetings) != 1 || one.Meetings[0].Playback == nil ||
+		one.Meetings[0].Playback.LongGaps == nil || one.Meetings[0].Playback.LongGaps.InputGap != 0 {
+		t.Fatalf("window %+v %v", one.Meetings, err)
+	}
+}

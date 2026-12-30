@@ -64,7 +64,8 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 				g.clients[e.Peer] = true
 				if e.JoinID != "" {
 					g.joins[e.JoinID] = true
-					if e.Kind == "playbackSwitch" || e.Kind == "playbackState" || e.Kind == "playbackSelection" || e.Kind == "playbackSelectionSample" {
+					switch e.Kind {
+					case "playbackLongGap", "playbackSwitch", "playbackState", "playbackSelection", "playbackSelectionSample":
 						g.recordPlayback(e.Row)
 					}
 					g.linked[e.Peer] = true

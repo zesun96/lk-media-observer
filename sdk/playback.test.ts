@@ -77,6 +77,26 @@ test("playback reports stay within a connected protected admission", async (t) =
   assert.ok(
     h.playback({ type: "state", state: "checkpoint", maxFrameGapMs: 118 }),
   );
+  const gap: PlaybackEvent = {
+    type: "gap",
+    evidence: "input-gap",
+    durationMs: 665,
+  };
+  for (const durationMs of [449, 450.2, 86400001, NaN, Infinity])
+    assert.equal(h.playback({ ...gap, durationMs }), false);
+  assert.equal(
+    h.playback({ ...gap, evidence: "unknown" } as unknown as PlaybackEvent),
+    false,
+  );
+  assert.equal(normal.playback(gap), false);
+  assert.ok(
+    h.playback({
+      ...gap,
+      peer: "PA_private",
+      track: "secret",
+    } as PlaybackEvent),
+  );
+  assert.ok(h.playback({ ...gap, durationMs: 450, evidence: "background" }));
   await Promise.all([normal.stop(), h.stop()]);
   assert.equal(h.playback(state), false);
   const sent = rows.filter((r) => r.kind.startsWith("playback"));
@@ -94,6 +114,8 @@ test("playback reports stay within a connected protected admission", async (t) =
       ["playbackSelectionSample", "audio", "A", undefined],
       ["playbackState", "audio", "restored", undefined],
       ["playbackState", "video", "checkpoint", 118],
+      ["playbackLongGap", "video", "input-gap", 665],
+      ["playbackLongGap", "video", "background", 450],
     ],
   );
 });

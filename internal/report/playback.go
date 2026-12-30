@@ -13,12 +13,47 @@ type Playback struct {
 	MaxFrameGapMs                int64
 	VideoPaths                   *PlaybackPaths `json:",omitempty"`
 	AudioPaths                   *PlaybackPaths `json:",omitempty"`
+	LongGaps                     *PlaybackGaps  `json:",omitempty"`
 	video, audio                 selectedPath
 }
 
 // PlaybackPaths counts each viewer's most recent valid choice in the
 // window. A gallery can render different publishers through different legs.
 type PlaybackPaths struct{ A, B, Mixed int }
+
+// PlaybackGaps counts completed, rate-limited observations per viewer.
+// Multiple tiles can stall together and older SDKs send no such samples.
+type PlaybackGaps struct {
+	Background, LateTimer, InputGap, OutputGap int
+	MaxMs                                      int64
+}
+
+func (p *Playback) recordGap(row telemetry.Row) bool {
+	if row.Source != "video" || row.Duration < 450 || row.Duration > 86400000 || row.At <= 0 {
+		return false
+	}
+	var gaps PlaybackGaps
+	if p.LongGaps != nil {
+		gaps = *p.LongGaps
+	}
+	switch row.Reason {
+	case "background":
+		gaps.Background++
+	case "late-timer":
+		gaps.LateTimer++
+	case "input-gap":
+		gaps.InputGap++
+	case "output-gap":
+		gaps.OutputGap++
+	default:
+		return false
+	}
+	gaps.MaxMs = max(gaps.MaxMs, row.Duration)
+	p.LongGaps = &gaps
+	p.VideoViewers = 1
+	p.MaxFrameGapMs = max(p.MaxFrameGapMs, row.Duration)
+	return true
+}
 
 type selectedPath struct {
 	at    int64
@@ -57,6 +92,16 @@ func (p *Playback) merge(other Playback) {
 	p.VideoSwitches += other.VideoSwitches
 	p.AudioSwitches += other.AudioSwitches
 	p.MaxFrameGapMs = max(p.MaxFrameGapMs, other.MaxFrameGapMs)
+	if g := other.LongGaps; g != nil {
+		if p.LongGaps == nil {
+			p.LongGaps = new(PlaybackGaps)
+		}
+		p.LongGaps.Background += g.Background
+		p.LongGaps.LateTimer += g.LateTimer
+		p.LongGaps.InputGap += g.InputGap
+		p.LongGaps.OutputGap += g.OutputGap
+		p.LongGaps.MaxMs = max(p.LongGaps.MaxMs, g.MaxMs)
+	}
 }
 
 func (g *group) recordPlayback(row telemetry.Row) {
@@ -67,6 +112,10 @@ func (g *group) recordPlayback(row telemetry.Row) {
 	tag := m[1]
 	p := g.playback[tag]
 	switch row.Kind {
+	case "playbackLongGap":
+		if !p.recordGap(row) {
+			return
+		}
 	case "playbackSelection", "playbackSelectionSample":
 		if row.At <= 0 || row.Duration != 0 || (row.Reason != "A" && row.Reason != "B" && row.Reason != "mixed") {
 			return

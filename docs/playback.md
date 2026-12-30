@@ -19,6 +19,19 @@ An authenticated application supplies a random admission identifier shared by tw
 
 The Web adapter receives the return value of `observeRoom` for each attempt. Forward a single `playback(event)` to one connected handle, preferring the surviving path. The method returns whether it accepted the event locally. Network delivery is tracked separately. Use `stop()` when retiring the monitor. The playback events include counts, state, path and time, without raw audio, frames or signatures. They are diagnostic claims from the client, not an independent audit.
 
+## Reading a long interval
+
+The protected Web adapter measures the time between two submitted pictures of a remote output. An interval ends when a new picture is painted. A completed interval of at least 450 ms can produce a `playbackLongGap` event. Check the receiver's event timeline and the **Reported intervals** row. The row is absent on older clients or when there is no sample. A frame that never resumes cannot produce this event.
+
+| Evidence, in priority order | What the receiver observed |
+| --- | --- |
+| Background | The tab was hidden or its visibility changed during the interval |
+| Late timer | A 125 ms browser heartbeat was overdue by at least 250 ms during the interval |
+| Decoder gap | Neither path produced a new decoder callback for at least 300 ms and at least half of the interval |
+| Other output gap | Callbacks continued without triggering the previous conditions |
+
+The receiver retains the worst pending interval across all tiles, reports at most once per five seconds and makes a final attempt on leave. Each event includes only a category and duration in addition to its normal session context. Its timestamp reflects reporting time. Use the local report for the unmerged sample times and input counts. Compare the same time range on both physical paths, publisher activity and independent receivers. A slow source, static screen share or browser scheduling can all cause a gap. These samples cannot prove where a network problem occurred.
+
 ## Cluster dashboard
 
 The optional [target file](../deploy/mesh-cluster.targets.json) is for the single-host cluster lab. On the same Linux host, after both planes are running, copy it to `deploy/targets/mesh-cluster.json` under the user installation. Prometheus reads the new file using service discovery. Install both `deploy/dashboards/mesh*.json` and updated Observer dashboards in the existing provisioned folder. Review changes to `deploy/rules.yml` before reloading the Prometheus user service. Keep earlier targets and rules.

@@ -185,6 +185,23 @@ const messages = {
     "Each client reports switches and protection changes. Frame gaps include browser scheduling and may cover earlier playback in the call.",
     "按客户端累计切换及保护状态变化。画面间隔受浏览器调度影响，可能包含此次通话在所选时段前的播放。",
   ],
+  playbackLongGap: ["Long frame interval", "长画面间隔"],
+  gapBackground: ["Tab in background", "标签页进入后台"],
+  gapTimer: ["Browser timer delayed", "浏览器计时器延迟"],
+  gapInput: ["Gap in both decoder outputs", "两路解码帧同时出现空窗"],
+  gapOutput: ["Decoder frames received during gap", "间隔期间收到解码帧"],
+  gapSamples: [
+    "Reported intervals ≥450 ms · Longest {MaxMs} ms",
+    "已上报的长间隔样本 ≥450 毫秒 · 最长 {MaxMs} 毫秒",
+  ],
+  gapSummary: [
+    "Decoder gap {InputGap} · Other output gap {OutputGap} · Late timer {LateTimer} · Background {Background}",
+    "解码空窗 {InputGap} · 其他输出间隔 {OutputGap} · 计时器延迟 {LateTimer} · 后台 {Background}",
+  ],
+  gapNote: [
+    "Each viewer groups simultaneous gaps. These signals alone cannot identify a network failure.",
+    "同一观看者的并发间隔会合并上报。仅凭这些信号无法判定网络故障。",
+  ],
   playbackState: ["Playback protection", "播放保护状态"],
   playbackSwitch: ["Playback switch", "播放路径切换"],
   playbackSelection: ["Selected feed", "播放选路"],
