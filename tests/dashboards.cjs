@@ -37,6 +37,7 @@ assert.match(mesh.panels[13].targets[0].expr, /lk_mesh_room_fences_total/);
 assert.match(mesh.panels[9].targets[2].expr, /lk_mesh_edge_drain_refused_total/);
 assert.match(mesh.panels[9].targets[3].expr, /lk_mesh_edge_upgrades_delayed_total/);
 assert.match(mesh.panels[9].targets[4].expr, /lk_mesh_edge_upgrades_rejected_total/);
+assert.match(mesh.panels[9].targets[5].expr, /lk_mesh_edge_directory_unready_total/);
 assert.deepEqual(
   mesh.panels.slice(14).flatMap((p) => p.targets.map((t) => t.expr)),
   [

@@ -576,6 +576,11 @@
           "refId": "E",
           "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_upgrades_rejected_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · 队列拒绝"
+        },
+        {
+          "refId": "F",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_directory_unready_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 目录未就绪"
         }
       ]
     },
