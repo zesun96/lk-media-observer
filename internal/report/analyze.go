@@ -64,6 +64,9 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 				g.clients[e.Peer] = true
 				if e.JoinID != "" {
 					g.joins[e.JoinID] = true
+					if e.Kind == "playbackSwitch" || e.Kind == "playbackState" {
+						g.recordPlayback(e.Row)
+					}
 					g.linked[e.Peer] = true
 					if e.Peer == peer {
 						g.focusJoins[e.JoinID] = true
@@ -81,7 +84,7 @@ func Analyze(ctx context.Context, db store.Store, q store.Query) (Report, error)
 			if e.Kind == "participant_resumed" {
 				g.resumes++
 			}
-			if q.Room != "" {
+			if q.Room != "" && !(e.Kind == "playbackState" && e.Reason == "checkpoint") {
 				e.PeerName = "" // Return names once per SID, outside the event payload.
 				events = append(events, e.Row)
 			}

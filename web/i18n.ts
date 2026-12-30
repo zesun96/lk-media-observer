@@ -156,6 +156,44 @@ const messages = {
     "A+B · {joins} 次入会 · {bytes} 下行",
   ],
   dualMeeting: ["Dual protection", "双路保护"],
+  singlePathEvidence: [
+    "Protected meeting · Only path {path} observed in this window",
+    "保护会议 · 当前时段仅观测到 {path} 路",
+  ],
+  singleTraffic: [
+    "{path} only · {joins} joins · {bytes} down",
+    "仅 {path} 路 · {joins} 次入会 · {bytes} 下行",
+  ],
+  playbackTitle: [
+    "Playback reports from {viewers} clients",
+    "{viewers} 个客户端上报播放结果",
+  ],
+  pathSwitches: [
+    "Video switches {video} · Audio switches {audio}",
+    "视频切换 {video} 次 · 音频切换 {audio} 次",
+  ],
+  pathRecovery: [
+    "Protection lost {lost} · Restored {back}",
+    "双路降级 {lost} 次 · 恢复 {back} 次",
+  ],
+  pathStartup: ["Started on one path {count}", "以单路开始 {count} 次"],
+  playbackGap: [
+    "Longest frame gap {ms} ms · {count} video clients",
+    "最长画面间隔 {ms} 毫秒 · 来自 {count} 个视频客户端",
+  ],
+  playbackLimit: [
+    "Each client reports switches and protection changes. Frame gaps include browser scheduling and may cover earlier playback in the call.",
+    "按客户端累计切换及保护状态变化。画面间隔受浏览器调度影响，可能包含此次通话在所选时段前的播放。",
+  ],
+  playbackState: ["Playback protection", "播放保护状态"],
+  playbackSwitch: ["Playback switch", "播放路径切换"],
+  outputAudio: ["Audio → {path}", "音频 → {path}"],
+  outputVideo: ["Video → {path}", "视频 → {path}"],
+  outputProtected: ["Both paths ready", "双路已就绪"],
+  outputUnprotected: ["One path at startup", "开始时为单路"],
+  outputDegraded: ["Protection lost", "双路降级"],
+  outputRestored: ["Both paths restored", "双路恢复"],
+  outputEnded: ["Playback ended", "播放结束"],
   dualSummary: [
     "{joins} distinct admissions · {paired} observed on both paths · Total traffic ↑ {up} ↓ {down}",
     "去重后 {joins} 次入会 · 其中 {paired} 次观测到双路 · 实际总流量 ↑ {up} ↓ {down}",

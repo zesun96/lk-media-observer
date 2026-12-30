@@ -1,0 +1,138 @@
+[
+  {
+    "targets": [
+      "127.0.0.1:21404"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "east",
+      "mesh_role": "edge",
+      "job": "mesh-edge",
+      "instance": "blue/east-edge"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21420"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "east",
+      "mesh_role": "sfu",
+      "instance": "blue/east1"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21421"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "east",
+      "mesh_role": "sfu",
+      "instance": "blue/east2"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21405"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "west",
+      "mesh_role": "edge",
+      "job": "mesh-edge",
+      "instance": "blue/west-edge"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21422"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "west",
+      "mesh_role": "sfu",
+      "instance": "blue/west1"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21423"
+    ],
+    "labels": {
+      "mesh_plane": "blue",
+      "mesh_region": "west",
+      "mesh_role": "sfu",
+      "instance": "blue/west2"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21504"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "east",
+      "mesh_role": "edge",
+      "job": "mesh-edge",
+      "instance": "green/east-edge"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21520"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "east",
+      "mesh_role": "sfu",
+      "instance": "green/east1"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21521"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "east",
+      "mesh_role": "sfu",
+      "instance": "green/east2"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21505"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "west",
+      "mesh_role": "edge",
+      "job": "mesh-edge",
+      "instance": "green/west-edge"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21522"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "west",
+      "mesh_role": "sfu",
+      "instance": "green/west1"
+    }
+  },
+  {
+    "targets": [
+      "127.0.0.1:21523"
+    ],
+    "labels": {
+      "mesh_plane": "green",
+      "mesh_region": "west",
+      "mesh_role": "sfu",
+      "instance": "green/west2"
+    }
+  }
+]

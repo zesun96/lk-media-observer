@@ -1,0 +1,34 @@
+# Protected meeting diagnostics
+
+[中文](playback.zh-CN.md) · [Integration guide](guide.md)
+
+Open a meeting in Observer. The protection panel summarizes the browser outputs in the selected time range. Select A or B for its physical room, participant timeline and SDP / ICE events. A new room SID after reconnect can appear as a second entry on the same path.
+
+- **Admissions** count distinct authorized browser joins. **Paired** counts joins with evidence on both paths. Traffic includes bytes on both connections. A shared room name alone never links two rooms.
+- **Playback reports** count distinct admissions with accepted playback events. The same admission can send via either path. A single surviving path can report even when the other never connected. The dashboard labels that case explicitly. Missing evidence stays unknown.
+- **Protection lost / restored** count changes in media redundancy. A loss can leave a usable picture and sound. Two simultaneous clients can report two changes for one incident. At startup a single path gets a four-second grace period.
+- **Video / audio switches** count output changes per remote source. One meeting can have several cameras, screen shares and audio sources. A signaling redial does not imply a switch.
+- **Longest frame gap** is the maximum client interval between video draws, including scheduler and decoder stalls, across all reported remote outputs. A client reports its call maximum at state changes, once a minute while playing and at a normal exit. This value can include an earlier gap. It is neither network latency nor a measurement of the physical display or speaker.
+
+For a failure before entry, inspect **Join attempts** first. Compare the missing path's timeline against the peer on the surviving path, then check the mesh dashboard. An abrupt browser exit can lose the last checkpoint. Preserve the local test JSON and inspect delivery status.
+
+## SDK contract
+
+An authenticated application supplies a random admission identifier shared by two signed LiveKit tickets. The observer grant issuer verifies the room and participant SIDs and restricts each physical join ID to its authorized prefix. The cluster lab uses `md1_<22-character-session>_<A or B>_<32 hex characters>` for each attempt. Keep the session across retries and regenerate the suffix. Never derive the session from a display name or store a LiveKit bearer token in an offline queue.
+
+The Web adapter receives the return value of `observeRoom` for each attempt. Forward a single `playback(event)` to one connected handle, preferring the surviving path. The method returns whether it accepted the event locally. Network delivery is tracked separately. Use `stop()` when retiring the monitor. The playback events include counts, state, path and time, without raw audio, frames or signatures. They are diagnostic claims from the client, not an independent audit.
+
+## Cluster dashboard
+
+The optional [target file](../deploy/mesh-cluster.targets.json) is for the single-host cluster lab. On the same Linux host, after both planes are running, copy it to `deploy/targets/mesh-cluster.json` under the user installation. Prometheus reads the new file using service discovery. Install both `deploy/dashboards/mesh*.json` and updated Observer dashboards in the existing provisioned folder. Review changes to `deploy/rules.yml` before reloading the Prometheus user service. Keep earlier targets and rules.
+
+The two planes each expose four loopback-only SFU scrapes and two gateway scrapes. Group by `mesh_plane`, `mesh_region` and `mesh_role`. Combined WebSocket and RTC counts can differ when a sibling worker proxies signaling. Use `lk_mesh_rtc_participants` for local media occupancy in this deployment. The QUIC byte counter includes both protected copies and excludes packet headers. The two-site profile can carry no inter-region QUIC traffic because every member joins the same region on each plane.
+
+```powershell
+node tests/dashboards.cjs
+$env:OBSERVER_URL = "http://192.168.3.147:8790"
+$env:MESH_DASHBOARDS = "1"
+node tests/dashboards.cjs
+```
+
+The first pass checks dashboard parity offline with those environment variables unset. The second opens the existing read-only dashboard in headless Chrome, switches languages and verifies the selected time interval.

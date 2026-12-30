@@ -2,12 +2,16 @@ const assert = require("node:assert/strict");
 const english = require("../deploy/dashboards/observer.json");
 const chinese = require("../deploy/dashboards/observer.zh-CN.json");
 
-function layout(dashboard, other) {
+const mesh = require("../deploy/dashboards/mesh.json");
+const meshChinese = require("../deploy/dashboards/mesh.zh-CN.json");
+const targets = require("../deploy/mesh-cluster.targets.json");
+
+function layout(dashboard, other, expected = 8) {
   const [link] = dashboard.links;
   assert.ok(link.url.includes("/" + other.uid + "/"));
   assert.equal(link.keepTime, true);
   assert.equal(link.targetBlank, false);
-  assert.equal(dashboard.panels.length, 8);
+  assert.equal(dashboard.panels.length, expected);
   return dashboard.panels.map(({ title, description, targets, ...panel }) => {
     assert.ok(title);
     return {
@@ -23,6 +27,36 @@ assert.equal(english.refresh, chinese.refresh);
 assert.equal(english.uid, "lk-observer");
 assert.doesNotMatch(JSON.stringify(english.panels), /\p{Script=Han}/u);
 for (const p of chinese.panels) assert.match(p.title, /\p{Script=Han}/u);
+assert.deepEqual(layout(mesh, meshChinese, 12), layout(meshChinese, mesh, 12));
+assert.deepEqual(mesh.time, meshChinese.time);
+assert.doesNotMatch(JSON.stringify(mesh.panels), /\p{Script=Han}/u);
+for (const p of meshChinese.panels) assert.match(p.title, /\p{Script=Han}/u);
+for (const [source, dest] of [
+  [mesh, english],
+  [meshChinese, chinese],
+  [english, mesh],
+  [chinese, meshChinese],
+]) {
+  assert.ok(source.links[1].url.includes("/" + dest.uid + "/"));
+  assert.ok(source.links[1].keepTime);
+}
+assert.equal(new Set(targets.map((t) => t.labels.instance)).size, 12);
+assert.equal(new Set(targets.flatMap((t) => t.targets)).size, 12);
+for (const plane of ["blue", "green"])
+  for (const region of ["east", "west"]) {
+    const members = targets.filter(
+      (t) => t.labels.mesh_plane === plane && t.labels.mesh_region === region,
+    );
+    assert.equal(members.filter((t) => t.labels.mesh_role === "sfu").length, 2);
+    assert.equal(
+      members.filter(
+        (t) => t.labels.mesh_role === "edge" && t.labels.job === "mesh-edge",
+      ).length,
+      1,
+    );
+    for (const t of members)
+      assert.match(t.targets[0], /^127\.0\.0\.1:21[45]\d\d$/);
+  }
 console.log("PASS matching Grafana panels, queries and time ranges");
 
 async function browser(base) {
@@ -41,7 +75,10 @@ async function browser(base) {
         "&to=" +
         to,
     );
-    for (const [i, dashboard] of [english, chinese, english].entries()) {
+    const sequence = process.env.MESH_DASHBOARDS
+      ? [english, chinese, meshChinese, mesh, english]
+      : [english, chinese, english];
+    for (const [i, dashboard] of sequence.entries()) {
       await page.waitForURL((url) =>
         url.pathname.includes("/d/" + dashboard.uid + "/"),
       );
@@ -68,13 +105,14 @@ async function browser(base) {
       console.log(
         "PASS",
         dashboard.uid,
-        "8 visible panels and fixed time range",
+        dashboard.panels.length + " visible panels and fixed time range",
       );
-      if (i === 2) break;
-      await page
-        .getByText(dashboard.links[0].title, { exact: true })
-        .first()
-        .click();
+      if (i === sequence.length - 1) break;
+      const next = dashboard.links.find((l) =>
+        l.url.includes("/" + sequence[i + 1].uid + "/"),
+      );
+      assert.ok(next);
+      await page.getByText(next.title, { exact: true }).first().click();
     }
   } finally {
     await browser.close();

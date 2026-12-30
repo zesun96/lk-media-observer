@@ -130,11 +130,11 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "livekit_participant_total",
+          "expr": "lk_mesh_rtc_participants{mesh_role=\"sfu\"} or on(instance) livekit_participant_total{mesh_role!=\"sfu\"}",
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "Each SFU is shown separately. A protected connection uses both SFUs, so summing participants across them would count people twice."
+      "description": "Cluster workers count locally hosted RTC sessions, excluding signaling relays. Protected users appear once per plane. Other workers use the native LiveKit counter."
     },
     {
       "id": 6,
@@ -215,6 +215,15 @@
       "keepTime": true,
       "targetBlank": false,
       "url": "d/lk-observer-zh/livekit-observer"
+    },
+    {
+      "type": "link",
+      "title": "Mesh resilience",
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "url": "d/lk-mesh/mesh-resilience"
     }
   ]
 }

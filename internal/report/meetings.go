@@ -14,6 +14,7 @@ type Meeting struct {
 	Admissions int
 	Paired     int
 	Up, Down   int64
+	Playback   *Playback `json:",omitempty"`
 }
 
 type Leg struct {
@@ -23,7 +24,7 @@ type Leg struct {
 
 var dualJoin = regexp.MustCompile(`^md1_([a-zA-Z0-9_-]{22})_([AB])_[0-9a-f]{32}$`)
 
-// A matching tag on opposite paths is required. A single name can be reused
+// Joining separate rooms requires matching tags on opposite paths. A name can be reused
 // by any number of meetings, and older uploads carry no pairing evidence.
 func dualMeetings(groups map[string]*group) []Meeting {
 	type tagRooms struct{ a, b []string }
@@ -99,6 +100,20 @@ func dualMeetings(groups map[string]*group) []Meeting {
 			parent[root(r)] = root(first)
 		}
 	}
+	// A site can be down before anyone arrives. Surface authenticated
+	// playback evidence from the surviving leg without inventing a pair
+	// or merging other one-sided sessions with the same room name.
+	for room, group := range groups {
+		if paths[room] != "A" && paths[room] != "B" {
+			continue
+		}
+		for tag := range group.playback {
+			if _, ok := members[room][tag]; ok {
+				root(room)
+				break
+			}
+		}
+	}
 	sets := map[string][]string{}
 	for sid := range parent {
 		p := root(sid)
@@ -109,12 +124,20 @@ func dualMeetings(groups map[string]*group) []Meeting {
 		sort.Strings(sids)
 		m := Meeting{ID: "dual-" + sids[0]}
 		seen := map[string]int{}
+		viewers := map[string]bool{}
 		for _, sid := range sids {
 			g := groups[sid]
 			m.Up += g.Up
 			m.Down += g.Down
 			m.Legs = append(m.Legs, Leg{Room: sid, Path: paths[sid]})
 			for tag, path := range members[sid] {
+				if p, ok := g.playback[tag]; ok {
+					if m.Playback == nil {
+						m.Playback = &Playback{}
+					}
+					m.Playback.merge(p)
+					viewers[tag] = viewers[tag] || p.VideoViewers > 0
+				}
 				if path == "A" {
 					seen[tag] |= 1
 				} else {
@@ -123,6 +146,12 @@ func dualMeetings(groups map[string]*group) []Meeting {
 			}
 		}
 		m.Admissions = len(seen)
+		for _, video := range viewers {
+			m.Playback.Viewers++
+			if video {
+				m.Playback.VideoViewers++
+			}
+		}
 		for _, bits := range seen {
 			if bits == 3 {
 				m.Paired++

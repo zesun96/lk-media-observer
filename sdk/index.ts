@@ -1,4 +1,4 @@
-﻿import {
+import {
   DisconnectReason,
   RoomEvent,
   type Room,
@@ -31,6 +31,20 @@ export type Diagnostics = {
 };
 export type JoinFailure =
   "timeout" | "authorization" | "offline" | "transport" | "unknown";
+/** One event from the final playback output, recorded on a single live leg. */
+export type PlaybackEvent =
+  | { type: "switch"; media: "audio" | "video"; path: "A" | "B" }
+  | {
+      type: "state";
+      state:
+        | "protected"
+        | "unprotected"
+        | "degraded"
+        | "restored"
+        | "ended"
+        | "checkpoint";
+      maxFrameGapMs?: number;
+    };
 export type Options = DeliveryOptions & {
   /** Install before connect and explicitly call joinFailed on a rejected join. */
   reportJoinAttempts?: boolean;
@@ -82,9 +96,16 @@ export function observeRoom(room: Room, opts: Options) {
   let recording: ReturnType<typeof recorder> | undefined;
   let lastClock = -Infinity;
   const box = outbox(opts, (server, start, end) => {
-    if (!Number.isSafeInteger(server) || server <= 0 || end < start || end - start > 2000) return;
+    if (
+      !Number.isSafeInteger(server) ||
+      server <= 0 ||
+      end < start ||
+      end - start > 2000
+    )
+      return;
     recording?.sync(server, start, end);
-    if (!opts.reportClockSync || stopped || !sid || now() - lastClock < 5000) return;
+    if (!opts.reportClockSync || stopped || !sid || now() - lastClock < 5000)
+      return;
     const shift = Math.round(server - (start + end) / 2);
     if (Math.abs(shift) > 86400000) return;
     lastClock = now();
@@ -479,6 +500,48 @@ export function observeRoom(room: Room, opts: Options) {
     Math.max(1000, opts.intervalMs ?? 5000),
   );
   return {
+    playback(event: PlaybackEvent) {
+      if (
+        stopped ||
+        !sid ||
+        !lastPeer ||
+        !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId)
+      )
+        return false;
+      if (
+        event?.type === "switch" &&
+        (event.media === "audio" || event.media === "video") &&
+        (event.path === "A" || event.path === "B")
+      ) {
+        add("playbackSwitch", { source: event.media, reason: event.path });
+        return true;
+      }
+      if (
+        event?.type !== "state" ||
+        ![
+          "protected",
+          "unprotected",
+          "degraded",
+          "restored",
+          "ended",
+          "checkpoint",
+        ].includes(event.state)
+      )
+        return false;
+      const gap = event.maxFrameGapMs;
+      if (
+        gap !== undefined &&
+        (!Number.isFinite(gap) || gap < 0 || gap > 86400000)
+      )
+        return false;
+      add("playbackState", {
+        reason: event.state,
+        source: gap === undefined ? "audio" : "video",
+        ...(gap === undefined ? {} : { duration: Math.round(gap) }),
+      });
+      if (event.state === "degraded") recording?.capture();
+      return true;
+    },
     joinFailed: (reason: JoinFailure = "unknown") => {
       admission("failed", reason);
       if (trackAttempt && !stopped) void flush();

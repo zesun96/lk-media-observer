@@ -130,11 +130,11 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "livekit_participant_total",
+          "expr": "lk_mesh_rtc_participants{mesh_role=\"sfu\"} or on(instance) livekit_participant_total{mesh_role!=\"sfu\"}",
           "legendFormat": "{{instance}}"
         }
       ],
-      "description": "按 SFU 节点分别显示。双路保护会同时连接两台 SFU，不能把两边的人数相加当作独立用户数。"
+      "description": "集群按本机实际承载媒体的人数计数，排除信令中转。双路用户在每个集群各占一个连接。其他节点沿用 LiveKit 计数。"
     },
     {
       "id": 6,
@@ -215,6 +215,15 @@
       "keepTime": true,
       "targetBlank": false,
       "url": "d/lk-observer/livekit-observer"
+    },
+    {
+      "type": "link",
+      "title": "集群容灾",
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "url": "d/lk-mesh-zh/mesh-resilience"
     }
   ]
 }

@@ -54,6 +54,13 @@ type Event = {
   version?: string;
   duration?: number;
 };
+const playbackStates = new Map<string, Message>([
+  ["protected", "outputProtected"],
+  ["unprotected", "outputUnprotected"],
+  ["degraded", "outputDegraded"],
+  ["restored", "outputRestored"],
+  ["ended", "outputEnded"],
+]);
 type Meeting = {
   ID: string;
   Legs: { Room: string; Path: "A" | "B" }[];
@@ -61,6 +68,16 @@ type Meeting = {
   Paired: number;
   Up: number;
   Down: number;
+  Playback?: {
+    Viewers: number;
+    VideoViewers: number;
+    StartedSingle: number;
+    VideoSwitches: number;
+    AudioSwitches: number;
+    Degraded: number;
+    Restored: number;
+    MaxFrameGapMs: number;
+  };
 };
 type Report = {
   Meetings?: Meeting[];
@@ -579,6 +596,9 @@ function Table({
                         >
                           {e.kind} ↗
                         </button>
+                      ) : e.kind === "playbackState" ||
+                        e.kind === "playbackSwitch" ? (
+                        t(e.kind)
                       ) : tab === 5 && isTrace(e) ? (
                         e.kind.slice(9)
                       ) : tab === 4 ? (
@@ -595,7 +615,18 @@ function Table({
                   </td>
                   <td>{link(e.peer || "")}</td>
                   <td>
-                    {[e.reason, e.track].filter(Boolean).join(" · ") || "—"}
+                    {e.kind === "playbackSwitch"
+                      ? t(
+                          e.source === "audio" ? "outputAudio" : "outputVideo",
+                          { path: e.reason || "—" },
+                        )
+                      : e.kind === "playbackState"
+                        ? t(
+                            playbackStates.get(e.reason || "") ??
+                              "playbackState",
+                          )
+                        : [e.reason, e.track].filter(Boolean).join(" · ") ||
+                          "—"}
                   </td>
                   <td>{e.duration ? e.duration + " ms" : "—"}</td>
                   <td>
@@ -937,10 +968,18 @@ function App({ demoRoute }: { demoRoute: boolean }) {
             >
               <strong>{roomDisplayName(r, language, demo) || r.Room}</strong>
               <small>
-                {t(pair ? "dualTraffic" : "roomTraffic", {
-                  joins: pair?.Admissions ?? r.Sessions ?? r.Peers,
-                  bytes: size(pair?.Down ?? r.Down),
-                })}
+                {t(
+                  pair?.Paired
+                    ? "dualTraffic"
+                    : pair
+                      ? "singleTraffic"
+                      : "roomTraffic",
+                  {
+                    path: pair?.Legs[0]?.Path ?? "",
+                    joins: pair?.Admissions ?? r.Sessions ?? r.Peers,
+                    bytes: size(pair?.Down ?? r.Down),
+                  },
+                )}
               </small>
             </button>
           ))}
@@ -1073,7 +1112,14 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                 className="panel notifications"
                 data-testid="dual-meeting"
               >
-                <strong>{t("dualMeeting")}</strong>
+                <strong>
+                  {t(
+                    directory.pair.Paired
+                      ? "dualMeeting"
+                      : "singlePathEvidence",
+                    { path: directory.pair.Legs[0].Path },
+                  )}
+                </strong>
                 <p>
                   {t("dualSummary", {
                     joins: directory.pair.Admissions,
@@ -1097,6 +1143,45 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                     </button>
                   ))}
                 </div>
+                {directory.pair.Playback && (
+                  <div className="playback" data-testid="playback-evidence">
+                    <strong>
+                      {t("playbackTitle", {
+                        viewers: directory.pair.Playback.Viewers,
+                      })}
+                    </strong>
+                    <div className="row wrap">
+                      <span>
+                        {t("pathSwitches", {
+                          video: directory.pair.Playback.VideoSwitches,
+                          audio: directory.pair.Playback.AudioSwitches,
+                        })}
+                      </span>
+                      {!!directory.pair.Playback.StartedSingle && (
+                        <span>
+                          {t("pathStartup", {
+                            count: directory.pair.Playback.StartedSingle,
+                          })}
+                        </span>
+                      )}
+                      <span>
+                        {t("pathRecovery", {
+                          lost: directory.pair.Playback.Degraded,
+                          back: directory.pair.Playback.Restored,
+                        })}
+                      </span>
+                      {!!directory.pair.Playback.VideoViewers && (
+                        <span>
+                          {t("playbackGap", {
+                            ms: directory.pair.Playback.MaxFrameGapMs,
+                            count: directory.pair.Playback.VideoViewers,
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <small>{t("playbackLimit")}</small>
+                  </div>
+                )}
                 <small>{t("dualDetail")}</small>
               </section>
             )}

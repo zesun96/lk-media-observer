@@ -1,6 +1,6 @@
 # Setup and integration
 
-[Project home](../README.md) · [Chinese guide](guide.zh-CN.md) · [Multi-room capacity and offline delivery tests (Chinese)](capacity.zh-CN.md)
+[Project home](../README.md) · [Protected meetings and cluster dashboards](playback.md) · [Chinese guide](guide.zh-CN.md) · [Multi-room capacity and offline delivery tests (Chinese)](capacity.zh-CN.md)
 
 Run commands from the repository root. The tested versions are LiveKit Server 1.13.5, livekit-client 2.21.0 and LiveKit CLI 2.18.2.
 

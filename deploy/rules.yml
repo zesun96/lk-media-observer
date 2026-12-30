@@ -36,3 +36,25 @@ groups:
         expr: sum by(node_id) (rate(livekit_packet_bytes{direction="outgoing",transmission="retransmit"}[2m])) / sum by(node_id) (rate(livekit_packet_bytes{direction="outgoing"}[2m])) > 0.08
         for: 1m
         labels: {severity: warning}
+  - name: lk-mesh
+    rules:
+      - alert: MeshIngressDown
+        expr: up{mesh_role="edge"} == 0 or (max_over_time(up{mesh_role="edge"}[1h]) unless up{mesh_role="edge"})
+        for: 1m
+        labels: {severity: critical}
+      - alert: MeshDirectoryUnavailable
+        expr: lk_mesh_edge_directory_up{mesh_role="edge"} == 0
+        for: 15s
+        labels: {severity: critical}
+      - alert: MeshCapacityProbeFailed
+        expr: (lk_mesh_edge_capacity_sample_up{mesh_role="edge"} == 0) and (lk_mesh_edge_target_up{mesh_role="edge"} == 1)
+        for: 1m
+        labels: {severity: warning}
+      - alert: MeshPathRedundancyLost
+        expr: (min without(path) (lk_mesh_path_up{mesh_role="sfu"}) == 0) and (max without(path) (lk_mesh_path_up{mesh_role="sfu"}) == 1)
+        for: 1m
+        labels: {severity: warning}
+      - alert: MeshPeerDisconnected
+        expr: max without(path) (lk_mesh_path_up{mesh_role="sfu"}) == 0
+        for: 30s
+        labels: {severity: critical}

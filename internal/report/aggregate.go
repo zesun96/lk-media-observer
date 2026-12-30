@@ -46,6 +46,7 @@ type group struct {
 	focusJoins     map[string]bool
 	delivery       map[string]queueHealth
 	reconnects     map[string]int64
+	playback       map[string]Playback
 	resumes        int
 }
 

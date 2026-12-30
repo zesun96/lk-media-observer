@@ -1,0 +1,71 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { Room, RoomEvent } from "livekit-client";
+import { observeRoom, type PlaybackEvent } from "./index";
+import type { Item } from "./outbox";
+
+test("playback reports stay within a connected protected admission", async (t) => {
+  const room = new Room();
+  Object.defineProperty(room.localParticipant, "sid", { value: "PA_local" });
+  room.getSid = async () => "RM_live";
+  const rows: Item[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, req: RequestInit) => {
+    rows.push(...JSON.parse(String(req.body)));
+    return new Response(null, { status: 204 });
+  });
+  const setup = (joinId: string) =>
+    observeRoom(room, {
+      endpoint: "https://collector.invalid",
+      joinId,
+      token: async () => "grant",
+    });
+  const h = setup("md1_" + "a".repeat(22) + "_B_" + "b".repeat(32));
+  const normal = setup("standard-session");
+  const state: PlaybackEvent = {
+    type: "state",
+    state: "degraded",
+    maxFrameGapMs: 101.8,
+  };
+  assert.equal(h.playback(state), false);
+  room.emit(RoomEvent.Connected);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(normal.playback(state), false);
+  assert.equal(h.playback({ ...state, maxFrameGapMs: NaN }), false);
+  assert.equal(
+    h.playback({
+      type: "switch",
+      media: "video",
+      path: "broken",
+    } as unknown as PlaybackEvent),
+    false,
+  );
+  assert.ok(
+    h.playback({
+      ...state,
+      peer: "PA_other",
+      track: "private",
+    } as PlaybackEvent),
+  );
+  assert.ok(h.playback({ type: "switch", media: "audio", path: "B" }));
+  assert.ok(h.playback({ type: "state", state: "restored" }));
+  assert.ok(
+    h.playback({ type: "state", state: "checkpoint", maxFrameGapMs: 118 }),
+  );
+  await Promise.all([normal.stop(), h.stop()]);
+  assert.equal(h.playback(state), false);
+  const sent = rows.filter((r) => r.kind.startsWith("playback"));
+  assert.ok(
+    sent.every(
+      (s) => s.room === "RM_live" && s.peer === "PA_local" && !("track" in s),
+    ),
+  );
+  assert.deepEqual(
+    sent.map((s) => [s.kind, s.source, s.reason, s.duration]),
+    [
+      ["playbackState", "video", "degraded", 102],
+      ["playbackSwitch", "audio", "B", undefined],
+      ["playbackState", "audio", "restored", undefined],
+      ["playbackState", "video", "checkpoint", 118],
+    ],
+  );
+});
