@@ -35,11 +35,14 @@ assert.match(
 );
 assert.match(mesh.panels[13].targets[0].expr, /lk_mesh_room_fences_total/);
 assert.match(mesh.panels[9].targets[2].expr, /lk_mesh_edge_drain_refused_total/);
+assert.match(mesh.panels[9].targets[3].expr, /lk_mesh_edge_upgrades_delayed_total/);
+assert.match(mesh.panels[9].targets[4].expr, /lk_mesh_edge_upgrades_rejected_total/);
 assert.deepEqual(
   mesh.panels.slice(14).flatMap((p) => p.targets.map((t) => t.expr)),
   [
     'lk_mesh_edge_active_upgrades{mesh_role="edge"}',
     'lk_mesh_edge_signal_requests{mesh_role="edge"}',
+    'lk_mesh_edge_upgrade_queue{mesh_role="edge"}',
     'lk_mesh_edge_draining{mesh_role="edge"}',
     'max by (mesh_plane, region, node) (lk_mesh_edge_target_draining{mesh_role="edge"})',
   ],

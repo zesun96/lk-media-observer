@@ -509,8 +509,8 @@
     },
     {
       "id": 10,
-      "title": "Routing failures per minute",
-      "description": "Missing routes, directory lookup errors and maintenance refusals. Inspect the client join attempt for the final outcome.",
+      "title": "Gateway waits and failures per minute",
+      "description": "Queued upgrades are authenticated connection attempts. One user may retry several times. Compare queue refusals, directory errors and missing routes with the client join outcome.",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -566,6 +566,16 @@
           "refId": "C",
           "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_drain_refused_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · Draining"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_upgrades_delayed_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Queued"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_upgrades_rejected_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Queue refused"
         }
       ]
     },
@@ -831,6 +841,11 @@
           "refId": "B",
           "expr": "lk_mesh_edge_signal_requests{mesh_role=\"edge\"}",
           "legendFormat": "{{instance}} · All requests"
+        },
+        {
+          "refId": "C",
+          "expr": "lk_mesh_edge_upgrade_queue{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · Waiting"
         }
       ]
     },
