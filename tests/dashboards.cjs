@@ -5,6 +5,7 @@ const chinese = require("../deploy/dashboards/observer.zh-CN.json");
 const mesh = require("../deploy/dashboards/mesh.json");
 const meshChinese = require("../deploy/dashboards/mesh.zh-CN.json");
 const targets = require("../deploy/mesh-cluster.targets.json");
+const reserve = require("../deploy/mesh-reserve.targets.json");
 
 function layout(dashboard, other, expected = 8) {
   const [link] = dashboard.links;
@@ -27,7 +28,25 @@ assert.equal(english.refresh, chinese.refresh);
 assert.equal(english.uid, "lk-observer");
 assert.doesNotMatch(JSON.stringify(english.panels), /\p{Script=Han}/u);
 for (const p of chinese.panels) assert.match(p.title, /\p{Script=Han}/u);
-assert.deepEqual(layout(mesh, meshChinese, 12), layout(meshChinese, mesh, 12));
+assert.deepEqual(layout(mesh, meshChinese, 14), layout(meshChinese, mesh, 14));
+assert.match(
+  mesh.panels[12].targets[0].expr,
+  /lk_mesh_lease_renewals_total.*result!="ok"/,
+);
+assert.match(mesh.panels[13].targets[0].expr, /lk_mesh_room_fences_total/);
+assert.equal(reserve.filter((t) => t.labels.mesh_role === "sfu").length, 2);
+assert.equal(reserve.filter((t) => t.labels.mesh_role === "edge").length, 1);
+for (const t of reserve) {
+  assert.equal(t.labels.mesh_plane, "reserve");
+  assert.equal(t.labels.mesh_region, "reserve");
+  assert.match(t.targets[0], /^127\.0\.0\.1:216\d\d$/);
+}
+for (const name of ["instance", "address"]) {
+  const values = [...targets, ...reserve].map((t) =>
+    name === "instance" ? t.labels.instance : t.targets[0],
+  );
+  assert.equal(new Set(values).size, 15);
+}
 assert.deepEqual(mesh.time, meshChinese.time);
 assert.doesNotMatch(JSON.stringify(mesh.panels), /\p{Script=Han}/u);
 for (const p of meshChinese.panels) assert.match(p.title, /\p{Script=Han}/u);

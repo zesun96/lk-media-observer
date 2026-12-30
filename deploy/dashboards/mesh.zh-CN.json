@@ -667,6 +667,110 @@
           "legendFormat": "{{mesh_plane}} / {{mesh_region}}"
         }
       ]
+    },
+    {
+      "id": 13,
+      "title": "每分钟房间续租异常",
+      "description": "每个区域内的 SFU 按房间和续租周期计一次。区分超时、所有权丢失、成员冲突和其他错误。入口能读目录时仍可能出现续租异常。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(mesh_plane,mesh_region,directory,result) (increase(lk_mesh_lease_renewals_total{mesh_role=\"sfu\",result!=\"ok\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} / {{mesh_region}} / {{directory}} / {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "每分钟因失去租约而关闭的房间",
+      "description": "失去所有权或续租超过安全期限时，SFU 会停止本区房间。一个跨区会议可能计入多个区域。请结合另一条媒体路径和客户端实际播放情况判断影响。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(mesh_plane,mesh_region,directory,reason) (increase(lk_mesh_room_fences_total{mesh_role=\"sfu\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} / {{mesh_region}} / {{directory}} / {{reason}}"
+        }
+      ]
     }
   ]
 }
