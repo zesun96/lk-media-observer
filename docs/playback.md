@@ -31,7 +31,7 @@ Observer writes a separate `playbackRecovery` event and aggregates `Playback.Rec
 
 Starting with Web adapter 0.1.6, the receiver can report concealment on the selected audio input. Decoders can substitute audio samples when packets are lost or late. For adjacent [WebRTC statistics](https://www.w3.org/TR/webrtc-stats/#dom-rtcinboundrtpstreamstats-concealedsamples) from one receiver, multiply the change in audio duration by the fraction of new samples that were concealed. This estimates an amount of replaced audio. It cannot measure one continuous silence, packet loss or perceived speech quality.
 
-- Foreground windows last 750 to 1500 ms. Skip a changed selection or receiver, a counter reset or missing statistics. Only estimates of 100 ms or more qualify.
+- Standard foreground windows last 750 to 1500 ms. Version 0.1.7 also supports an opt-in fast selector that can report severe concealment across a 250 to 525 ms window for a single remote audio source. Skip a changed selection or receiver, a counter reset or missing statistics. Only estimates of 100 ms or more qualify.
 - Each viewer keeps the largest pending estimate across sources, reports at most once every five seconds and attempts a final flush at leave. Send `playback({type: "concealment", path: "A", durationMs: 180})`. Either path can carry the report. Audio stays on the client.
 - `Playback.Concealment.A` and `B` count reported samples by selected path. `MaxMs` is the largest single-window estimate. Compare loss, jitter and the alternate path in the same interval. A missing report leaves quality unknown.
 

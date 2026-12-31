@@ -204,8 +204,8 @@ const messages = {
     "按选中路径统计上报窗口 · A {A} 次 · B {B} 次",
   ],
   concealmentNote: [
-    "The decoder replaces missing or late audio. Each report estimates the total replaced audio over about one second. It cannot tell how long the listener heard silence.",
-    "解码器会补偿未收到或迟到的音频。每次上报估算约一秒内累计补偿的时长，无法据此判断听众实际听到的静音时长。",
+    "Each sample estimates how much late or missing audio the decoder replaced. The window is usually about one second and can be shorter with fast switching. This does not measure silence.",
+    "每个样本估算解码器对未收到或迟到的音频补偿了多长时间。通常采样约一秒，快速选路时窗口可更短。此值无法表示实际静音时长。",
   ],
   playbackLongGap: ["Long frame interval", "长画面间隔"],
   gapBackground: ["Tab in background", "标签页进入后台"],
