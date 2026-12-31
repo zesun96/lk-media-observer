@@ -1041,6 +1041,172 @@
           "legendFormat": "{{mesh_plane}} · 预留重叠时拒绝"
         }
       ]
+    },
+    {
+      "id": 19,
+      "title": "各区域间的信令连接数",
+      "description": "按接入网关和目标信令节点所在区域统计已升级的 WebSocket。箭头指向信令目标。实际媒体节点可能是同一区域的另一台 SFU，应另查 RTC 人数和播放状态。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane, mesh_region, region) (lk_mesh_edge_target_open_websockets{mesh_role=\"edge\"})",
+          "legendFormat": "{{mesh_plane}} · {{mesh_region}} → {{region}}"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "每分钟建立的跨区与本区信令连接",
+      "description": "每分钟成功升级到 WebSocket 的后端连接增量估计，包含重连。入口切换和原节点恢复后持续增加时，检查是否在反复重连。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane, mesh_region, region) (increase(lk_mesh_edge_target_accepted_websockets_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · {{mesh_region}} → {{region}}"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "每分钟路由拒绝的原因",
+      "description": "旧身份租约仍有效且无法连接原区域时，网关拒绝本次请求。一次重连可能包含多次升级和验证请求。因容量或健康状态没有合适节点的请求单独计数。这里的原因是第 10 张图中无路由次数的子集。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_owner_unavailable_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 原归属暂不可达 · 升级"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_owner_validation_unavailable_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 原归属暂不可达 · 验证"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_no_placement_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 暂无可分配节点"
+        }
+      ]
     }
   ]
 }

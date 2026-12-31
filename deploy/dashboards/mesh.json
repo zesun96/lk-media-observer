@@ -1041,6 +1041,172 @@
           "legendFormat": "{{mesh_plane}} · Refused during overlap"
         }
       ]
+    },
+    {
+      "id": 19,
+      "title": "Open signaling sessions by route",
+      "description": "Open WebSockets from each gateway region to each backend region. The arrow points to the signaling backend. Another worker on that regional bus can own the RTC session. Check RTC counts and playback separately.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane, mesh_region, region) (lk_mesh_edge_target_open_websockets{mesh_role=\"edge\"})",
+          "legendFormat": "{{mesh_plane}} · {{mesh_region}} → {{region}}"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Signaling sessions opened per minute",
+      "description": "Estimated backend WebSocket upgrades per minute, including reconnects. Persistent upgrades after a failover or return can indicate repeated reconnects.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane, mesh_region, region) (increase(lk_mesh_edge_target_accepted_websockets_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · {{mesh_region}} → {{region}}"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Routing refusals per minute by cause",
+      "description": "A gateway can refuse an upgrade or validation while ownership is still held and its target cannot be reached. Retries can generate several requests. New placement can also fail health or capacity checks. These counts are subsets of the no-route total in panel 10.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_owner_unavailable_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Owner unavailable · Upgrade"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_owner_validation_unavailable_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Owner unavailable · Validation"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_no_placement_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · No eligible target"
+        }
+      ]
     }
   ]
 }

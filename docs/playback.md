@@ -56,6 +56,10 @@ For maintenance use panels 15 and 16. Confirm a sibling accepts calls and the re
 
 Panel 16 also shows `lk_mesh_edge_target_draining` per plane, region and RTC worker. A 1 from any healthy gateway indicates withdrawal from new room placement. The worker can still receive joins to its existing rooms, including reconnects. Check participant counts, active rooms and signaling before a restart. Older workers and expired probes have no value for this metric. A 0 alone does not establish readiness.
 
+Panels 19 and 20 show open WebSockets and estimated upgrades in the last minute, grouped by plane, gateway region and signaling backend region. The second count includes reconnects. If West loses its workers but retains its gateways, compare West → East sessions with the RTC participant count in East. A sibling can own the RTC session on the same native bus. Confirm viewer protection and playback after migration. Older gateways lack these metrics.
+
+Panel 21 separates failed WebSocket handshakes and HTTP validations for an unavailable existing owner from requests with no acceptable new placement. These are subsets of the routing refusals in panel 10. A single reconnect may cause multiple attempts. Check panels 15, 17 and 18 for queue timeouts and the viewer report for actual media loss.
+
 ```powershell
 node tests/dashboards.cjs
 $env:OBSERVER_URL = "http://192.168.3.147:8790"

@@ -28,7 +28,7 @@ assert.equal(english.refresh, chinese.refresh);
 assert.equal(english.uid, "lk-observer");
 assert.doesNotMatch(JSON.stringify(english.panels), /\p{Script=Han}/u);
 for (const p of chinese.panels) assert.match(p.title, /\p{Script=Han}/u);
-assert.deepEqual(layout(mesh, meshChinese, 18), layout(meshChinese, mesh, 18));
+assert.deepEqual(layout(mesh, meshChinese, 21), layout(meshChinese, mesh, 21));
 assert.match(
   mesh.panels[12].targets[0].expr,
   /lk_mesh_lease_renewals_total.*result!="ok"/,
@@ -56,6 +56,16 @@ assert.deepEqual(
   ],
 );
 assert.equal(mesh.panels[15].fieldConfig.defaults.max, 1);
+assert.deepEqual(
+  mesh.panels[20].targets.map((t) => t.expr.match(/lk_mesh_edge_(\w+)_total/)[1]),
+  ["owner_unavailable", "owner_validation_unavailable", "no_placement"],
+);
+assert.deepEqual(mesh.panels.slice(18, 20).map((p) => p.targets[0].expr), [
+  'sum by (mesh_plane, mesh_region, region) (lk_mesh_edge_target_open_websockets{mesh_role="edge"})',
+  'sum by (mesh_plane, mesh_region, region) (increase(lk_mesh_edge_target_accepted_websockets_total{mesh_role="edge"}[1m]))',
+]);
+for (const p of mesh.panels.slice(18, 20))
+  assert.equal(p.targets[0].legendFormat, "{{mesh_plane}} · {{mesh_region}} → {{region}}");
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "sfu").length, 2);
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "edge").length, 1);
 for (const t of reserve) {
