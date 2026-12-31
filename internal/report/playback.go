@@ -24,12 +24,16 @@ type Playback struct {
 // Each viewer can report only the worst gallery input every five seconds.
 type PlaybackConcealment struct {
 	A, B  int
+	C     int `json:",omitempty"`
 	MaxMs int64
 }
 
 // PlaybackPaths counts each viewer's most recent valid choice in the
 // window. A gallery can render different publishers through different legs.
-type PlaybackPaths struct{ A, B, Mixed int }
+type PlaybackPaths struct {
+	A, B, Mixed int
+	C           int `json:",omitempty"`
+}
 
 // PlaybackRecovery measures restored redundancy on a client clock.
 // Old reports without a duration leave this field absent.
@@ -97,6 +101,8 @@ func (s selectedPath) count(p **PlaybackPaths) {
 		(*p).A++
 	case "B":
 		(*p).B++
+	case "C":
+		(*p).C++
 	case "mixed":
 		(*p).Mixed++
 	}
@@ -115,6 +121,7 @@ func (p *Playback) merge(other Playback) {
 		}
 		p.Concealment.A += c.A
 		p.Concealment.B += c.B
+		p.Concealment.C += c.C
 		p.Concealment.MaxMs = max(p.Concealment.MaxMs, c.MaxMs)
 	}
 	if r := other.Recovery; r != nil {
@@ -137,15 +144,15 @@ func (p *Playback) merge(other Playback) {
 }
 
 func (g *group) recordPlayback(row telemetry.Row) {
-	m := dualJoin.FindStringSubmatch(row.JoinID)
-	if m == nil || row.Origin != "client" || row.Peer == "" {
+	tag, _, width := protectedTag(row.JoinID)
+	if width == 0 || row.Origin != "client" || row.Peer == "" {
 		return
 	}
-	tag := m[1]
+	validPath := row.Reason == "A" || row.Reason == "B" || (width == 3 && row.Reason == "C")
 	p := g.playback[tag]
 	switch row.Kind {
 	case "playbackConcealment":
-		if row.Source != "audio" || row.At <= 0 || (row.Reason != "A" && row.Reason != "B") ||
+		if row.Source != "audio" || row.At <= 0 || !validPath ||
 			row.Duration < 100 || row.Duration > 1500 {
 			return
 		}
@@ -154,8 +161,10 @@ func (g *group) recordPlayback(row telemetry.Row) {
 		}
 		if row.Reason == "A" {
 			p.Concealment.A++
-		} else {
+		} else if row.Reason == "B" {
 			p.Concealment.B++
+		} else {
+			p.Concealment.C++
 		}
 		p.Concealment.MaxMs = max(p.Concealment.MaxMs, row.Duration)
 	case "playbackRecovery":
@@ -172,7 +181,7 @@ func (g *group) recordPlayback(row telemetry.Row) {
 			return
 		}
 	case "playbackSelection", "playbackSelectionSample":
-		if row.At <= 0 || row.Duration != 0 || (row.Reason != "A" && row.Reason != "B" && row.Reason != "mixed") {
+		if row.At <= 0 || row.Duration != 0 || (!validPath && row.Reason != "mixed") {
 			return
 		}
 		choice := selectedPath{at: row.At, value: row.Reason}
@@ -185,7 +194,7 @@ func (g *group) recordPlayback(row telemetry.Row) {
 			return
 		}
 	case "playbackSwitch":
-		if row.Reason != "A" && row.Reason != "B" {
+		if !validPath {
 			return
 		}
 		switch row.Source {

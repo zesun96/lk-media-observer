@@ -151,6 +151,43 @@ const messages = {
     "请求失败，请检查网络连接后重试。",
   ],
   roomList: ["Meetings", "会议列表"],
+  tripleTraffic: [
+    "Three paths · {joins} joins · {bytes} down",
+    "三路 · {joins} 次入会 · {bytes} 下行",
+  ],
+  tripleMeeting: ["Three-path protection", "三路保护"],
+  tripleSummary: [
+    "{joins} distinct admissions · {paired} seen on at least two paths · {tripled} on all three · Total traffic ↑ {up} ↓ {down}",
+    "去重后 {joins} 次入会 · 至少观测到两路 {paired} 次 · 三路齐全 {tripled} 次 · 实际总流量 ↑ {up} ↓ {down}",
+  ],
+  partialStartup: [
+    "Started with fewer than three paths {count}",
+    "入会时未达到三路保护 {count} 次",
+  ],
+  tripleRecovery: [
+    "Three paths degraded {lost} · Restored {back}",
+    "三路降级 {lost} 次 · 恢复 {back} 次",
+  ],
+  tripleRecoveryNote: [
+    "Time from losing full protection to restoring all three paths. Playback can continue during repair.",
+    "从失去完整保护到三路恢复的耗时。修复期间播放可以继续。",
+  ],
+  tripleRecoveryTime: [
+    "Longest time to restore all three paths {ms} ms · {count} samples",
+    "最长三路恢复耗时 {ms} 毫秒 · {count} 次测量",
+  ],
+  thirdVideo: [
+    "Video · A {A} / B {B} / C {C} / Mixed {Mixed}",
+    "视频 · A {A} / B {B} / C {C} / 混合 {Mixed}",
+  ],
+  thirdAudio: [
+    "Audio · A {A} / B {B} / C {C} / Mixed {Mixed}",
+    "音频 · A {A} / B {B} / C {C} / 混合 {Mixed}",
+  ],
+  thirdSamples: [
+    "Reported windows on the selected path · A {A} · B {B} · C {C}",
+    "按选中路径统计上报窗口 · A {A} 次 · B {B} 次 · C {C} 次",
+  ],
   dualTraffic: [
     "A+B · {joins} joins · {bytes} down",
     "A+B · {joins} 次入会 · {bytes} 下行",
@@ -177,7 +214,7 @@ const messages = {
     "双路降级 {lost} 次 · 恢复 {back} 次",
   ],
   pathStartup: ["Started on one path {count}", "以单路开始 {count} 次"],
-  playbackRecovery: ["Time to restore two media paths", "双路保护恢复耗时"],
+  playbackRecovery: ["Time to restore protection", "保护恢复耗时"],
   pathRecoveryTime: [
     "Longest time to restore both paths {ms} ms · {count} samples",
     "最长双路恢复耗时 {ms} 毫秒 · {count} 次测量",
@@ -239,10 +276,10 @@ const messages = {
   ],
   outputAudio: ["Audio → {path}", "音频 → {path}"],
   outputVideo: ["Video → {path}", "视频 → {path}"],
-  outputProtected: ["Both paths ready", "双路已就绪"],
-  outputUnprotected: ["One path at startup", "开始时为单路"],
-  outputDegraded: ["Protection lost", "双路降级"],
-  outputRestored: ["Both paths restored", "双路恢复"],
+  outputProtected: ["All paths ready", "所有路径已就绪"],
+  outputUnprotected: ["Partial protection at startup", "开始时保护不完整"],
+  outputDegraded: ["Protection degraded", "保护降级"],
+  outputRestored: ["All paths restored", "所有路径已恢复"],
   outputEnded: ["Playback ended", "播放结束"],
   dualSummary: [
     "{joins} distinct admissions · {paired} observed on both paths · Total traffic ↑ {up} ↓ {down}",

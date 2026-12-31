@@ -30,6 +30,18 @@ test("playback reports stay within a connected protected admission", async (t) =
   room.emit(RoomEvent.Connected);
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(normal.playback(state), false);
+  assert.equal(
+    h.playback({ type: "selection", media: "video", path: "C" }),
+    false,
+  );
+  assert.equal(
+    h.playback({ type: "switch", media: "audio", path: "C" }),
+    false,
+  );
+  assert.equal(
+    h.playback({ type: "concealment", durationMs: 150, path: "C" }),
+    false,
+  );
   assert.equal(h.playback({ ...state, maxFrameGapMs: NaN }), false);
   assert.equal(
     h.playback({

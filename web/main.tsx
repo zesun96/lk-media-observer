@@ -67,10 +67,12 @@ const gapReasons = new Map<string, Message>([
   ["input-gap", "gapInput"],
   ["output-gap", "gapOutput"],
 ]);
-type PlaybackPaths = { A: number; B: number; Mixed: number };
+type PlaybackPaths = { A: number; B: number; C?: number; Mixed: number };
 type Meeting = {
   ID: string;
-  Legs: { Room: string; Path: "A" | "B" }[];
+  Legs: { Room: string; Path: "A" | "B" | "C" }[];
+  ExpectedPaths?: number;
+  Tripled?: number;
   Admissions: number;
   Paired: number;
   Up: number;
@@ -87,7 +89,7 @@ type Meeting = {
     Restored: number;
     MaxFrameGapMs: number;
     Recovery?: { Samples: number; MaxMs: number };
-    Concealment?: { A: number; B: number; MaxMs: number };
+    Concealment?: { A: number; B: number; C?: number; MaxMs: number };
     LongGaps?: {
       Background: number;
       LateTimer: number;
@@ -1001,11 +1003,13 @@ function App({ demoRoute }: { demoRoute: boolean }) {
               <strong>{roomDisplayName(r, language, demo) || r.Room}</strong>
               <small>
                 {t(
-                  pair?.Paired
-                    ? "dualTraffic"
-                    : pair
-                      ? "singleTraffic"
-                      : "roomTraffic",
+                  pair?.ExpectedPaths === 3
+                    ? "tripleTraffic"
+                    : pair?.Paired
+                      ? "dualTraffic"
+                      : pair
+                        ? "singleTraffic"
+                        : "roomTraffic",
                   {
                     path: pair?.Legs[0]?.Path ?? "",
                     joins: pair?.Admissions ?? r.Sessions ?? r.Peers,
@@ -1146,19 +1150,27 @@ function App({ demoRoute }: { demoRoute: boolean }) {
               >
                 <strong>
                   {t(
-                    directory.pair.Paired
-                      ? "dualMeeting"
-                      : "singlePathEvidence",
+                    directory.pair.ExpectedPaths === 3
+                      ? "tripleMeeting"
+                      : directory.pair.Paired
+                        ? "dualMeeting"
+                        : "singlePathEvidence",
                     { path: directory.pair.Legs[0].Path },
                   )}
                 </strong>
                 <p>
-                  {t("dualSummary", {
-                    joins: directory.pair.Admissions,
-                    paired: directory.pair.Paired,
-                    up: size(directory.pair.Up),
-                    down: size(directory.pair.Down),
-                  })}
+                  {t(
+                    directory.pair.ExpectedPaths === 3
+                      ? "tripleSummary"
+                      : "dualSummary",
+                    {
+                      tripled: directory.pair.Tripled ?? 0,
+                      joins: directory.pair.Admissions,
+                      paired: directory.pair.Paired,
+                      up: size(directory.pair.Up),
+                      down: size(directory.pair.Down),
+                    },
+                  )}
                 </p>
                 <div className="row wrap">
                   {directory.pair.Legs.map((leg) => (
@@ -1191,26 +1203,45 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                       </span>
                       {!!directory.pair.Playback.StartedSingle && (
                         <span>
-                          {t("pathStartup", {
-                            count: directory.pair.Playback.StartedSingle,
-                          })}
+                          {t(
+                            directory.pair.ExpectedPaths === 3
+                              ? "partialStartup"
+                              : "pathStartup",
+                            {
+                              count: directory.pair.Playback.StartedSingle,
+                            },
+                          )}
                         </span>
                       )}
                       <span>
-                        {t("pathRecovery", {
-                          lost: directory.pair.Playback.Degraded,
-                          back: directory.pair.Playback.Restored,
-                        })}
+                        {t(
+                          directory.pair.ExpectedPaths === 3
+                            ? "tripleRecovery"
+                            : "pathRecovery",
+                          {
+                            lost: directory.pair.Playback.Degraded,
+                            back: directory.pair.Playback.Restored,
+                          },
+                        )}
                       </span>
                       {directory.pair.Playback.Recovery && (
                         <span
                           data-testid="playback-recovery-time"
-                          title={t("recoveryNote")}
+                          title={t(
+                            directory.pair.ExpectedPaths === 3
+                              ? "tripleRecoveryNote"
+                              : "recoveryNote",
+                          )}
                         >
-                          {t("pathRecoveryTime", {
-                            ms: directory.pair.Playback.Recovery.MaxMs,
-                            count: directory.pair.Playback.Recovery.Samples,
-                          })}
+                          {t(
+                            directory.pair.ExpectedPaths === 3
+                              ? "tripleRecoveryTime"
+                              : "pathRecoveryTime",
+                            {
+                              ms: directory.pair.Playback.Recovery.MaxMs,
+                              count: directory.pair.Playback.Recovery.Samples,
+                            },
+                          )}
                         </span>
                       )}
                       {!!directory.pair.Playback.VideoViewers && (
@@ -1232,16 +1263,20 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                         {directory.pair.Playback.VideoPaths && (
                           <span>
                             {t(
-                              "selectedVideo",
-                              directory.pair.Playback.VideoPaths,
+                              directory.pair.ExpectedPaths === 3
+                                ? "thirdVideo"
+                                : "selectedVideo",
+                              { C: 0, ...directory.pair.Playback.VideoPaths },
                             )}
                           </span>
                         )}
                         {directory.pair.Playback.AudioPaths && (
                           <span>
                             {t(
-                              "selectedAudio",
-                              directory.pair.Playback.AudioPaths,
+                              directory.pair.ExpectedPaths === 3
+                                ? "thirdAudio"
+                                : "selectedAudio",
+                              { C: 0, ...directory.pair.Playback.AudioPaths },
                             )}
                           </span>
                         )}
@@ -1253,10 +1288,18 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                         data-testid="playback-concealment"
                       >
                         <b>
-                          {t("concealmentPeak", directory.pair.Playback.Concealment)}
+                          {t(
+                            "concealmentPeak",
+                            directory.pair.Playback.Concealment,
+                          )}
                         </b>
                         <span>
-                          {t("concealmentSamples", directory.pair.Playback.Concealment)}
+                          {t(
+                            directory.pair.ExpectedPaths === 3
+                              ? "thirdSamples"
+                              : "concealmentSamples",
+                            { C: 0, ...directory.pair.Playback.Concealment },
+                          )}
                         </span>
                         <small>{t("concealmentNote")}</small>
                       </div>

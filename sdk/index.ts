@@ -33,7 +33,7 @@ export type JoinFailure =
   "timeout" | "authorization" | "offline" | "transport" | "unknown";
 /** One playback observation, delivered over a single live leg. */
 export type PlaybackEvent =
-  | { type: "concealment"; path: "A" | "B"; durationMs: number }
+  | { type: "concealment"; path: "A" | "B" | "C"; durationMs: number }
   | {
       type: "gap";
       durationMs: number;
@@ -42,10 +42,10 @@ export type PlaybackEvent =
   | {
       type: "selection";
       media: "audio" | "video";
-      path: "A" | "B" | "mixed";
+      path: "A" | "B" | "C" | "mixed";
       checkpoint?: boolean;
     }
-  | { type: "switch"; media: "audio" | "video"; path: "A" | "B" }
+  | { type: "switch"; media: "audio" | "video"; path: "A" | "B" | "C" }
   | {
       type: "state";
       state:
@@ -515,16 +515,19 @@ export function observeRoom(room: Room, opts: Options) {
   );
   return {
     playback(event: PlaybackEvent) {
+      const third = /^md3_[a-zA-Z0-9_-]{22}_[ABC]_[0-9a-f]{32}$/.test(joinId);
       if (
         stopped ||
         !sid ||
         !lastPeer ||
-        !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId)
+        (!third && !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId))
       )
         return false;
+      const validPath = (path: unknown) =>
+        path === "A" || path === "B" || (third && path === "C");
       if (event?.type === "concealment") {
         if (
-          (event.path !== "A" && event.path !== "B") ||
+          !validPath(event.path) ||
           !Number.isInteger(event.durationMs) ||
           event.durationMs < 100 ||
           event.durationMs > 1500
@@ -557,7 +560,7 @@ export function observeRoom(room: Room, opts: Options) {
       if (
         event?.type === "selection" &&
         (event.media === "audio" || event.media === "video") &&
-        (event.path === "A" || event.path === "B" || event.path === "mixed") &&
+        (validPath(event.path) || event.path === "mixed") &&
         (event.checkpoint === undefined ||
           typeof event.checkpoint === "boolean")
       ) {
@@ -573,7 +576,7 @@ export function observeRoom(room: Room, opts: Options) {
       if (
         event?.type === "switch" &&
         (event.media === "audio" || event.media === "video") &&
-        (event.path === "A" || event.path === "B")
+        validPath(event.path)
       ) {
         add("playbackSwitch", { source: event.media, reason: event.path });
         return true;

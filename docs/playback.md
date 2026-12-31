@@ -2,20 +2,26 @@
 
 [中文](playback.zh-CN.md) · [Integration guide](guide.md)
 
-Open a meeting in Observer. The protection panel summarizes the browser outputs in the selected time range. Select A or B for its physical room, participant timeline and SDP / ICE events. A new room SID after reconnect can appear as a second entry on the same path.
+Open a meeting in Observer. The protection panel summarizes the browser outputs in the selected time range. Select A, B or C for its physical room, participant timeline and SDP / ICE events. A new room SID after reconnect can appear as a second entry on the same path.
 
-- **Admissions** count distinct authorized browser joins. **Paired** counts joins with evidence on both paths. Traffic includes bytes on both connections. A shared room name alone never links two rooms.
-- **Playback reports** count distinct admissions with accepted playback events. The same admission can send via either path. A single surviving path can report even when the other never connected. The dashboard labels that case explicitly. Missing evidence stays unknown.
+- **Admissions** count distinct authorized browser joins. **Paired** counts joins with evidence on two or more paths. **Tripled** counts those seen on A, B and C. Traffic includes all physical connections. A shared room name alone never links two rooms.
+- **Playback reports** count distinct admissions with accepted playback events. The same admission can send via any live path. A single surviving path can report even when the other never connected. The dashboard labels that case explicitly. Missing evidence stays unknown.
 - **Protection lost / restored** count changes in media redundancy. A loss can leave a usable picture and sound. Two simultaneous clients can report two changes for one incident. At startup a single path gets a four-second grace period.
 - **Video / audio switches** count output changes per remote source. One meeting can have several cameras, screen shares and audio sources. A signaling redial does not imply a switch.
-- **Last reported per viewer** shows how many viewers last selected A, B or a mix of both for each media kind. A viewer with video on B and audio on A appears once in each row. Mixed means that viewer selected different paths for different outputs of the same kind. The adapter samples selections once a second, reports changes and refreshes stable choices once per minute. Missed sub-second switches can still appear in the switch counts. Late evidence is ordered by its original event time. Older clients omit this section.
+- **Last reported per viewer** shows how many viewers last selected A, B, C or a mix of paths for each media kind. A viewer with video on B and audio on A appears once in each row. Mixed means that viewer selected different paths for different outputs of the same kind. The adapter samples selections once a second, reports changes and refreshes stable choices once per minute. Missed sub-second switches can still appear in the switch counts. Late evidence is ordered by its original event time. Older clients omit this section.
 - **Longest frame gap** is the maximum client interval between video draws, including scheduler and decoder stalls, across all reported remote outputs. A client reports its call maximum at state changes, once a minute while playing and at a normal exit. This value can include an earlier gap. It is neither network latency nor a measurement of the physical display or speaker.
 
 For a failure before entry, inspect **Join attempts** first. Compare the missing path's timeline against the peer on the surviving path, then check the mesh dashboard. An abrupt browser exit can lose the last checkpoint. Preserve the local test JSON and inspect delivery status.
 
+## Three-path meetings
+
+A three-path meeting can have two physical rooms reporting after one path fails. Observer keeps the expected width at three, including when only C is visible. An admission counted on all three may have visited them at different times. Verify concurrent protection with a fresh room check in the test page. The recovery timer ends when the viewer has all three media paths again. Compare it with frame gaps, audio replacement events and the last selection on each viewer.
+
+For example, one participant can have only A and another only B after simultaneous regional failures. The two still have active signaling connections. Media stops until they regain a common route. When both also have C, the C selection and C traffic can explain continuous playback during the same event. Only a physical deployment with distinct failure domains protects against a host or power outage.
+
 ## SDK contract
 
-An authenticated application supplies a random admission identifier shared by two signed LiveKit tickets. The observer grant issuer verifies the room and participant SIDs and restricts each physical join ID to its authorized prefix. The cluster lab uses `md1_<22-character-session>_<A or B>_<32 hex characters>` for each attempt. Keep the session across retries and regenerate the suffix. Never derive the session from a display name or store a LiveKit bearer token in an offline queue.
+An authenticated application supplies a random admission identifier shared by its signed LiveKit tickets. The observer grant issuer verifies the room and participant SIDs and restricts each physical join ID to its authorized prefix. The cluster lab uses `md1_<22-character-session>_<A or B>_<32 hex characters>` for paired attempts and `md3_<22-character-session>_<A, B or C>_<32 hex characters>` for three-path attempts. The modes have separate identities. A paired identifier cannot report a C selection. Keep the session across retries and regenerate the suffix. Never derive the session from a display name or store a LiveKit bearer token in an offline queue.
 
 The Web adapter receives the return value of `observeRoom` for each attempt. Forward a single `playback(event)` to one connected handle, preferring the surviving path. The method returns whether it accepted the event locally. Network delivery is tracked separately. Use `stop()` when retiring the monitor. The playback events include counts, state, path and time, without raw audio, frames or signatures. They are diagnostic claims from the client, not an independent audit.
 
@@ -81,7 +87,7 @@ The first pass checks dashboard parity offline with those environment variables 
 
 ### Are both cascade links contributing?
 
-Panels 5 and 6 show QUIC connections and bytes. Panels 22 to 24 count RTP packets assembled at the receiving SFU and dispatched to a room with a valid lease. The plots estimate packets per second over the preceding minute. Paths 0 and 1 connect a single pair of SFUs. A and B identify the two client sessions.
+Panels 5 and 6 show QUIC connections and bytes. Panels 22 to 24 count RTP packets assembled at the receiving SFU and dispatched to a room with a valid lease. The plots estimate packets per second over the preceding minute. Paths 0 and 1 connect a single pair of SFUs. A, B and optional C identify the separate client sessions.
 
 | Panel | Interpretation |
 | --- | --- |

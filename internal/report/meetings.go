@@ -1,6 +1,7 @@
 package report
 
 import (
+	"math/bits"
 	"regexp"
 	"sort"
 	"strings"
@@ -9,12 +10,14 @@ import (
 // Meeting summarizes a connected set of physical rooms. Traffic is charged
 // per transport, admissions once per browser. No admission tag leaves this view.
 type Meeting struct {
-	ID         string
-	Legs       []Leg
-	Admissions int
-	Paired     int
-	Up, Down   int64
-	Playback   *Playback `json:",omitempty"`
+	ID            string
+	Legs          []Leg
+	Admissions    int
+	Paired        int // Admissions seen on at least two different paths.
+	ExpectedPaths int
+	Tripled       int
+	Up, Down      int64
+	Playback      *Playback `json:",omitempty"`
 }
 
 type Leg struct {
@@ -22,33 +25,55 @@ type Leg struct {
 	Path string
 }
 
-var dualJoin = regexp.MustCompile(`^md1_([a-zA-Z0-9_-]{22})_([AB])_[0-9a-f]{32}$`)
+var protectedJoin = regexp.MustCompile(`^md([13])_([a-zA-Z0-9_-]{22})_([ABC])_[0-9a-f]{32}$`)
 
-// Joining separate rooms requires matching tags on opposite paths. A name can be reused
+// Keep the mode in the internal key even for partial uploads. A missing C
+// record must never downgrade a three-path login to a completed pair.
+func protectedTag(id string) (tag, path string, width int) {
+	m := protectedJoin.FindStringSubmatch(id)
+	if m == nil || (m[1] == "1" && m[3] == "C") {
+		return "", "", 0
+	}
+	width = 2
+	if m[1] == "3" {
+		width = 3
+	}
+	return m[1] + m[2], m[3], width
+}
+
+func pathBit(path string) uint8 {
+	return 1 << (path[0] - 'A')
+}
+
+// Joining separate rooms requires matching tags on distinct paths. A name can be reused
 // by any number of meetings, and older uploads carry no pairing evidence.
-func dualMeetings(groups map[string]*group) []Meeting {
-	type tagRooms struct{ a, b []string }
+func protectedMeetings(groups map[string]*group) []Meeting {
+	type tagRooms struct {
+		rooms []string
+		paths uint8
+	}
 	tags := map[string]*tagRooms{}
 	paths := map[string]string{}
+	widths := map[string]int{}
 	members := map[string]map[string]string{}
 	for room, g := range groups {
 		if room == "" || !strings.HasPrefix(g.Name, "lm-p-") {
 			continue
 		}
 		for id := range g.joins {
-			m := dualJoin.FindStringSubmatch(id)
-			if m == nil {
+			tag, path, width := protectedTag(id)
+			if width == 0 {
 				continue
 			}
-			if p := paths[room]; p != "" && p != m[2] {
+			if p := paths[room]; p != "" && (p != path || widths[room] != width) {
 				paths[room] = "conflict"
 				break
 			}
-			paths[room] = m[2]
+			paths[room], widths[room] = path, width
 			if members[room] == nil {
 				members[room] = map[string]string{}
 			}
-			members[room][m[1]] = m[2]
+			members[room][tag] = path
 		}
 	}
 	for room, set := range members {
@@ -61,11 +86,8 @@ func dualMeetings(groups map[string]*group) []Meeting {
 				t = &tagRooms{}
 				tags[tag] = t
 			}
-			if path == "A" {
-				t.a = append(t.a, room)
-			} else {
-				t.b = append(t.b, room)
-			}
+			t.rooms = append(t.rooms, room)
+			t.paths |= pathBit(path)
 		}
 	}
 	parent := map[string]string{}
@@ -80,14 +102,13 @@ func dualMeetings(groups map[string]*group) []Meeting {
 		return id
 	}
 	for _, t := range tags {
-		if len(t.a) == 0 || len(t.b) == 0 {
+		if bits.OnesCount8(t.paths) < 2 {
 			continue
 		}
-		first := t.a[0]
+		first := t.rooms[0]
 		same := func(sid string) bool { return groups[sid].Name == groups[first].Name }
 		ok := true
-		both := append(t.a, t.b...)
-		for _, r := range both {
+		for _, r := range t.rooms {
 			if !same(r) {
 				ok = false
 				break
@@ -96,7 +117,7 @@ func dualMeetings(groups map[string]*group) []Meeting {
 		if !ok {
 			continue
 		}
-		for _, r := range both {
+		for _, r := range t.rooms {
 			parent[root(r)] = root(first)
 		}
 	}
@@ -104,7 +125,7 @@ func dualMeetings(groups map[string]*group) []Meeting {
 	// playback evidence from the surviving leg without inventing a pair
 	// or merging other one-sided sessions with the same room name.
 	for room, group := range groups {
-		if paths[room] != "A" && paths[room] != "B" {
+		if paths[room] == "" || paths[room] == "conflict" {
 			continue
 		}
 		for tag := range group.playback {
@@ -122,8 +143,11 @@ func dualMeetings(groups map[string]*group) []Meeting {
 	var out []Meeting
 	for _, sids := range sets {
 		sort.Strings(sids)
-		m := Meeting{ID: "dual-" + sids[0]}
-		seen := map[string]int{}
+		m := Meeting{ID: "dual-" + sids[0], ExpectedPaths: widths[sids[0]]}
+		if m.ExpectedPaths == 3 {
+			m.ID = "triple-" + sids[0]
+		}
+		seen := map[string]uint8{}
 		type viewer struct {
 			measured     bool
 			video, audio selectedPath
@@ -146,11 +170,7 @@ func dualMeetings(groups map[string]*group) []Meeting {
 					record.audio.merge(p.audio)
 					viewers[tag] = record
 				}
-				if path == "A" {
-					seen[tag] |= 1
-				} else {
-					seen[tag] |= 2
-				}
+				seen[tag] |= pathBit(path)
 			}
 		}
 		m.Admissions = len(seen)
@@ -162,8 +182,11 @@ func dualMeetings(groups map[string]*group) []Meeting {
 				m.Playback.VideoViewers++
 			}
 		}
-		for _, bits := range seen {
-			if bits == 3 {
+		for _, mask := range seen {
+			if mask == 7 {
+				m.Tripled++
+			}
+			if bits.OnesCount8(mask) >= 2 {
 				m.Paired++
 			}
 		}

@@ -37,7 +37,7 @@ Use [Compose](../compose.yaml) to run the collector, ClickHouse, Prometheus and 
 3. For lifecycle events, configure LiveKit's `webhook.api_key` and point `webhook.urls` at the collector's `/api/webhook`. Configure the matching API credentials on the collector.
 4. For node metrics, enable `prometheus.port` on the SFU and add the reachable scrape address to `deploy/targets/livekit.json`. For example, use `[{"targets":["127.0.0.1:6789"]}]` when Prometheus and the SFU share a host network. See the [alert rules](../deploy/rules.yml).
 
-The one-hour Grafana dashboard separates collector throughput, rejections, storage errors, quality warnings and pending writes from per-SFU media counters. Check the scrape status first. Each configured target should report 1. A failed scrape reports 0. Missing history stays empty. Healthy idle SFUs can show zero participants and traffic. Media rates require two samples. A protected dual connection uses both SFUs, so participant gauges count physical connections on each node.
+The one-hour Grafana dashboard separates collector throughput, rejections, storage errors, quality warnings and pending writes from per-SFU media counters. Check the scrape status first. Each configured target should report 1. A failed scrape reports 0. Missing history stays empty. Healthy idle SFUs can show zero participants and traffic. Media rates require two samples. A protected viewer can use two or three SFUs. Participant gauges count physical connections on each node.
 5. To forward recognized events from JSON logs, build `go build -o bin/log-forward ./cmd/log-forward` and pipe the logs to `bin/log-forward` with the same observer environment variables.
 
 ## Connect clients
