@@ -55,6 +55,8 @@ export type PlaybackEvent =
         | "ended"
         | "checkpoint";
       maxFrameGapMs?: number;
+      /** Time to regain both media paths after protection was lost. */
+      recoveryMs?: number;
     };
 export type Options = DeliveryOptions & {
   /** Install before connect and explicitly call joinFailed on a rejected join. */
@@ -578,11 +580,23 @@ export function observeRoom(room: Room, opts: Options) {
         (!Number.isFinite(gap) || gap < 0 || gap > 86400000)
       )
         return false;
+      const recovery = event.recoveryMs;
+      if (
+        recovery !== undefined &&
+        (event.state !== "restored" ||
+          !Number.isInteger(recovery) ||
+          recovery < 1 ||
+          recovery > 86400000)
+      )
+        return false;
       add("playbackState", {
         reason: event.state,
         source: gap === undefined ? "audio" : "video",
         ...(gap === undefined ? {} : { duration: Math.round(gap) }),
       });
+      // Keep the existing video gap measure independent of redundancy time.
+      if (recovery !== undefined)
+        add("playbackRecovery", { reason: "restored", duration: recovery });
       if (event.state === "degraded") recording?.capture();
       return true;
     },

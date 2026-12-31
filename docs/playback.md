@@ -19,6 +19,14 @@ An authenticated application supplies a random admission identifier shared by tw
 
 The Web adapter receives the return value of `observeRoom` for each attempt. Forward a single `playback(event)` to one connected handle, preferring the surviving path. The method returns whether it accepted the event locally. Network delivery is tracked separately. Use `stop()` when retiring the monitor. The playback events include counts, state, path and time, without raw audio, frames or signatures. They are diagnostic claims from the client, not an independent audit.
 
+## How long did the backup take to return?
+
+**Longest time to restore both paths** measures how long the viewer went without full media protection. A call can continue on a single path during this interval. In a two-window LAN check, four restorations took up to 12,009 ms. The longest interval between video draws reported to Observer was 155 ms. A separate browser probe measured 210 ms between displayed frames.
+
+With the protected Web adapter 0.1.3 or later, forward the optional `recoveryMs` in a `restored` state. It measures elapsed time on a monotonic client clock from the first observed loss of protection until both media paths are usable again. Delivery retries do not extend the timer. The adapter omits a duration for an initial single-path join and clears the timer when no remote output remains active.
+
+Observer writes a separate `playbackRecovery` event and aggregates `Playback.Recovery.Samples` and `MaxMs` over the selected interval. The sample count covers completed, reported measurements per viewer. Older versions, a missing final upload or a recovery still in progress can leave it empty. Check the current path state and the frame and audio measurements separately.
+
 ## Reading a long interval
 
 The protected Web adapter measures the time between two submitted pictures of a remote output. An interval ends when a new picture is painted. A completed interval of at least 450 ms can produce a `playbackLongGap` event. Check the receiver's event timeline and the **Reported intervals** row. The row is absent on older clients or when there is no sample. A frame that never resumes cannot produce this event.

@@ -74,6 +74,16 @@ test("playback reports stay within a connected protected admission", async (t) =
     false,
   );
   assert.ok(h.playback({ type: "state", state: "restored" }));
+  const recovered = {
+    type: "state" as const,
+    state: "restored" as const,
+    maxFrameGapMs: 168,
+    recoveryMs: 18500,
+  };
+  assert.equal(h.playback({ ...recovered, state: "degraded" }), false);
+  for (const recoveryMs of [0, -1, 1.1, Infinity, NaN, 86400001])
+    assert.equal(h.playback({ ...recovered, recoveryMs }), false);
+  assert.ok(h.playback(recovered));
   assert.ok(
     h.playback({ type: "state", state: "checkpoint", maxFrameGapMs: 118 }),
   );
@@ -113,6 +123,8 @@ test("playback reports stay within a connected protected admission", async (t) =
       ["playbackSelection", "video", "mixed", undefined],
       ["playbackSelectionSample", "audio", "A", undefined],
       ["playbackState", "audio", "restored", undefined],
+      ["playbackState", "video", "restored", 168],
+      ["playbackRecovery", undefined, "restored", 18500],
       ["playbackState", "video", "checkpoint", 118],
       ["playbackLongGap", "video", "input-gap", 665],
       ["playbackLongGap", "video", "background", 450],

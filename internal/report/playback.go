@@ -11,15 +11,23 @@ type Playback struct {
 	Degraded, Restored           int
 	VideoSwitches, AudioSwitches int
 	MaxFrameGapMs                int64
-	VideoPaths                   *PlaybackPaths `json:",omitempty"`
-	AudioPaths                   *PlaybackPaths `json:",omitempty"`
-	LongGaps                     *PlaybackGaps  `json:",omitempty"`
+	VideoPaths                   *PlaybackPaths    `json:",omitempty"`
+	AudioPaths                   *PlaybackPaths    `json:",omitempty"`
+	LongGaps                     *PlaybackGaps     `json:",omitempty"`
+	Recovery                     *PlaybackRecovery `json:",omitempty"`
 	video, audio                 selectedPath
 }
 
 // PlaybackPaths counts each viewer's most recent valid choice in the
 // window. A gallery can render different publishers through different legs.
 type PlaybackPaths struct{ A, B, Mixed int }
+
+// PlaybackRecovery measures restored redundancy on a client clock.
+// Old reports without a duration leave this field absent.
+type PlaybackRecovery struct {
+	Samples int
+	MaxMs   int64
+}
 
 // PlaybackGaps counts completed, rate-limited observations per viewer.
 // Multiple tiles can stall together and older SDKs send no such samples.
@@ -92,6 +100,13 @@ func (p *Playback) merge(other Playback) {
 	p.VideoSwitches += other.VideoSwitches
 	p.AudioSwitches += other.AudioSwitches
 	p.MaxFrameGapMs = max(p.MaxFrameGapMs, other.MaxFrameGapMs)
+	if r := other.Recovery; r != nil {
+		if p.Recovery == nil {
+			p.Recovery = new(PlaybackRecovery)
+		}
+		p.Recovery.Samples += r.Samples
+		p.Recovery.MaxMs = max(p.Recovery.MaxMs, r.MaxMs)
+	}
 	if g := other.LongGaps; g != nil {
 		if p.LongGaps == nil {
 			p.LongGaps = new(PlaybackGaps)
@@ -112,6 +127,15 @@ func (g *group) recordPlayback(row telemetry.Row) {
 	tag := m[1]
 	p := g.playback[tag]
 	switch row.Kind {
+	case "playbackRecovery":
+		if row.Source != "" || row.Reason != "restored" || row.Duration < 1 || row.Duration > 86400000 || row.At <= 0 {
+			return
+		}
+		if p.Recovery == nil {
+			p.Recovery = new(PlaybackRecovery)
+		}
+		p.Recovery.Samples++
+		p.Recovery.MaxMs = max(p.Recovery.MaxMs, row.Duration)
 	case "playbackLongGap":
 		if !p.recordGap(row) {
 			return

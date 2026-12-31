@@ -86,6 +86,7 @@ type Meeting = {
     Degraded: number;
     Restored: number;
     MaxFrameGapMs: number;
+    Recovery?: { Samples: number; MaxMs: number };
     LongGaps?: {
       Background: number;
       LateTimer: number;
@@ -614,6 +615,7 @@ function Table({
                         </button>
                       ) : e.kind === "playbackState" ||
                         e.kind === "playbackLongGap" ||
+                        e.kind === "playbackRecovery" ||
                         e.kind === "playbackSelection" ||
                         e.kind === "playbackSwitch" ? (
                         t(e.kind)
@@ -646,7 +648,8 @@ function Table({
                         )
                       : e.kind === "playbackLongGap"
                         ? t(gapReasons.get(e.reason || "") ?? "playbackLongGap")
-                        : e.kind === "playbackState"
+                        : e.kind === "playbackState" ||
+                            e.kind === "playbackRecovery"
                           ? t(
                               playbackStates.get(e.reason || "") ??
                                 "playbackState",
@@ -1196,6 +1199,17 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                           back: directory.pair.Playback.Restored,
                         })}
                       </span>
+                      {directory.pair.Playback.Recovery && (
+                        <span
+                          data-testid="playback-recovery-time"
+                          title={t("recoveryNote")}
+                        >
+                          {t("pathRecoveryTime", {
+                            ms: directory.pair.Playback.Recovery.MaxMs,
+                            count: directory.pair.Playback.Recovery.Samples,
+                          })}
+                        </span>
+                      )}
                       {!!directory.pair.Playback.VideoViewers && (
                         <span>
                           {t("playbackGap", {

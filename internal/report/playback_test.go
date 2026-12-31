@@ -60,6 +60,53 @@ func TestLatestSelectionPerViewer(t *testing.T) {
 	}
 }
 
+func TestPlaybackRecoveryDurationsAcrossLegs(t *testing.T) {
+	db, err := store.OpenJournal("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []telemetry.Row
+	add := func(leg, tag, kind, source, reason string, ms int64) {
+		rows = append(rows, telemetry.Row{ID: string(rune('a' + len(rows))), At: 100 + int64(len(rows)),
+			Room: "RM_" + leg, Name: "lm-p-test", Peer: "PA_" + leg + tag, Kind: kind, Source: source,
+			Origin: "client", Reason: reason, Duration: ms,
+			JoinID: "md1_" + strings.Repeat(tag, 22) + "_" + leg + "_" + strings.Repeat("b", 32)})
+	}
+	add("A", "a", "playbackState", "video", "restored", 165)
+	add("B", "a", "playbackState", "audio", "restored", 0)
+	add("A", "a", "playbackRecovery", "", "restored", 15690)
+	add("B", "a", "playbackRecovery", "", "restored", 17332)
+	add("A", "b", "playbackRecovery", "", "restored", 8899)
+	add("A", "c", "playbackRecovery", "video", "restored", 43210)
+	add("B", "c", "playbackRecovery", "", "degraded", 43211)
+	for _, ms := range []int64{0, -1, 86400001} {
+		add("B", "c", "playbackRecovery", "", "restored", ms)
+	}
+	add("B", "d", "playbackRecovery", "", "restored", 43212)
+	rows[len(rows)-1].Origin = "sfu"
+	add("A", "e", "playbackRecovery", "", "restored", 43213)
+	rows[len(rows)-1].JoinID = "unprotected"
+	if err := db.Insert(t.Context(), rows); err != nil {
+		t.Fatal(err)
+	}
+	get := func(until int64) *Playback {
+		report, err := Analyze(t.Context(), db, store.Query{From: 90, To: until})
+		if err != nil || len(report.Meetings) != 1 || report.Meetings[0].Playback == nil {
+			t.Fatalf("expected one meeting: %v %+v", err, report.Meetings)
+		}
+		return report.Meetings[0].Playback
+	}
+	old := get(102)
+	if old.Recovery != nil || old.Restored != 2 || old.MaxFrameGapMs != 165 {
+		t.Fatalf("legacy reports should omit restoration time: %+v", old)
+	}
+	p := get(125)
+	if p.Restored != 2 || p.MaxFrameGapMs != 165 || p.Viewers != 2 || p.VideoViewers != 1 ||
+		p.Recovery == nil || *p.Recovery != (PlaybackRecovery{Samples: 3, MaxMs: 17332}) {
+		t.Fatalf("unexpected recovery measurements: %+v %+v", p, p.Recovery)
+	}
+}
+
 func TestLongGapsAcrossLegs(t *testing.T) {
 	db, err := store.OpenJournal("")
 	if err != nil {

@@ -177,6 +177,15 @@ const messages = {
     "双路降级 {lost} 次 · 恢复 {back} 次",
   ],
   pathStartup: ["Started on one path {count}", "以单路开始 {count} 次"],
+  playbackRecovery: ["Time to restore two media paths", "双路保护恢复耗时"],
+  pathRecoveryTime: [
+    "Longest time to restore both paths {ms} ms · {count} samples",
+    "最长双路恢复耗时 {ms} 毫秒 · {count} 次测量",
+  ],
+  recoveryNote: [
+    "Measured on the viewer from loss of protection until both media paths were available again. Playback can continue on one path.",
+    "从观看端发现保护降级，到两路媒体都恢复可用。期间可以靠单路继续播放。",
+  ],
   playbackGap: [
     "Longest frame gap {ms} ms · {count} video clients",
     "最长画面间隔 {ms} 毫秒 · 来自 {count} 个视频客户端",
