@@ -60,6 +60,46 @@ func TestLatestSelectionPerViewer(t *testing.T) {
 	}
 }
 
+func TestPlaybackConcealmentUsesSelectedPath(t *testing.T) {
+	db, err := store.OpenJournal("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []telemetry.Row
+	add := func(leg, user, source, path string, ms int64) {
+		rows = append(rows, telemetry.Row{
+			ID: string(rune('a' + len(rows))), At: 100 + int64(len(rows)), Origin: "client",
+			Name: "lm-p-test", Room: "RM_" + leg, Peer: "PA_" + leg + user,
+			Kind: "playbackConcealment", Source: source, Reason: path, Duration: ms,
+			JoinID: "md1_" + strings.Repeat(user, 22) + "_" + leg + "_" + strings.Repeat("b", 32),
+		})
+	}
+	// A surviving peer can deliver the final observation from the other path.
+	add("A", "a", "audio", "B", 103)
+	add("B", "a", "audio", "B", 220)
+	add("B", "b", "audio", "A", 100)
+	add("A", "a", "video", "A", 850)
+	add("B", "c", "audio", "mixed", 450)
+	add("A", "d", "audio", "B", 1501)
+	add("B", "d", "audio", "B", 99)
+	add("A", "e", "audio", "A", 550)
+	rows[len(rows)-1].Origin = "sfu"
+	add("B", "f", "audio", "B", 450)
+	rows[len(rows)-1].JoinID = "ordinary"
+	if err := db.Insert(t.Context(), rows); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Analyze(t.Context(), db, store.Query{From: 90, To: 125})
+	if err != nil || len(result.Meetings) != 1 || result.Meetings[0].Playback == nil {
+		t.Fatalf("missing playback: %v", err)
+	}
+	got := result.Meetings[0].Playback
+	if got.Concealment == nil || *got.Concealment != (PlaybackConcealment{A: 1, B: 2, MaxMs: 220}) ||
+		got.Viewers != 2 || got.MaxFrameGapMs != 0 || got.Recovery != nil || got.LongGaps != nil {
+		t.Fatalf("incorrect audio totals: %+v", got)
+	}
+}
+
 func TestPlaybackRecoveryDurationsAcrossLegs(t *testing.T) {
 	db, err := store.OpenJournal("")
 	if err != nil {

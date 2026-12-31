@@ -194,6 +194,19 @@ const messages = {
     "Each client reports switches and protection changes. Frame gaps include browser scheduling and may cover earlier playback in the call.",
     "按客户端累计切换及保护状态变化。画面间隔受浏览器调度影响，可能包含此次通话在所选时段前的播放。",
   ],
+  playbackConcealment: ["Audio concealment", "音频丢包补偿"],
+  concealmentPeak: [
+    "Peak audio concealment per sample window · {MaxMs} ms",
+    "单次采样内音频丢包补偿峰值 · {MaxMs} 毫秒",
+  ],
+  concealmentSamples: [
+    "Reported windows on the selected path · A {A} · B {B}",
+    "按选中路径统计上报窗口 · A {A} 次 · B {B} 次",
+  ],
+  concealmentNote: [
+    "The decoder replaces missing or late audio. Each report estimates the total replaced audio over about one second. It cannot tell how long the listener heard silence.",
+    "解码器会补偿未收到或迟到的音频。每次上报估算约一秒内累计补偿的时长，无法据此判断听众实际听到的静音时长。",
+  ],
   playbackLongGap: ["Long frame interval", "长画面间隔"],
   gapBackground: ["Tab in background", "标签页进入后台"],
   gapTimer: ["Browser timer delayed", "浏览器计时器延迟"],

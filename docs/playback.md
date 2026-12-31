@@ -27,6 +27,16 @@ With the protected Web adapter 0.1.3 or later, forward the optional `recoveryMs`
 
 Observer writes a separate `playbackRecovery` event and aggregates `Playback.Recovery.Samples` and `MaxMs` over the selected interval. The sample count covers completed, reported measurements per viewer. Older versions, a missing final upload or a recovery still in progress can leave it empty. Check the current path state and the frame and audio measurements separately.
 
+## Why can speech break up without silence?
+
+Starting with Web adapter 0.1.6, the receiver can report concealment on the selected audio input. Decoders can substitute audio samples when packets are lost or late. For adjacent [WebRTC statistics](https://www.w3.org/TR/webrtc-stats/#dom-rtcinboundrtpstreamstats-concealedsamples) from one receiver, multiply the change in audio duration by the fraction of new samples that were concealed. This estimates an amount of replaced audio. It cannot measure one continuous silence, packet loss or perceived speech quality.
+
+- Foreground windows last 750 to 1500 ms. Skip a changed selection or receiver, a counter reset or missing statistics. Only estimates of 100 ms or more qualify.
+- Each viewer keeps the largest pending estimate across sources, reports at most once every five seconds and attempts a final flush at leave. Send `playback({type: "concealment", path: "A", durationMs: 180})`. Either path can carry the report. Audio stays on the client.
+- `Playback.Concealment.A` and `B` count reported samples by selected path. `MaxMs` is the largest single-window estimate. Compare loss, jitter and the alternate path in the same interval. A missing report leaves quality unknown.
+
+After building both components, use `node tests/playback.cjs bin/observer` to check the SDK, collector and both dashboard languages with temporary loopback data. On Windows use `bin/observer.exe`.
+
 ## Reading a long interval
 
 The protected Web adapter measures the time between two submitted pictures of a remote output. An interval ends when a new picture is painted. A completed interval of at least 450 ms can produce a `playbackLongGap` event. Check the receiver's event timeline and the **Reported intervals** row. The row is absent on older clients or when there is no sample. A frame that never resumes cannot produce this event.

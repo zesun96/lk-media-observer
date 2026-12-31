@@ -31,8 +31,9 @@ export type Diagnostics = {
 };
 export type JoinFailure =
   "timeout" | "authorization" | "offline" | "transport" | "unknown";
-/** One event from the final playback output, recorded on a single live leg. */
+/** One playback observation, delivered over a single live leg. */
 export type PlaybackEvent =
+  | { type: "concealment"; path: "A" | "B"; durationMs: number }
   | {
       type: "gap";
       durationMs: number;
@@ -521,6 +522,21 @@ export function observeRoom(room: Room, opts: Options) {
         !/^md1_[a-zA-Z0-9_-]{22}_[AB]_[0-9a-f]{32}$/.test(joinId)
       )
         return false;
+      if (event?.type === "concealment") {
+        if (
+          (event.path !== "A" && event.path !== "B") ||
+          !Number.isInteger(event.durationMs) ||
+          event.durationMs < 100 ||
+          event.durationMs > 1500
+        )
+          return false;
+        add("playbackConcealment", {
+          source: "audio",
+          reason: event.path,
+          duration: event.durationMs,
+        });
+        return true;
+      }
       if (event?.type === "gap") {
         if (
           !Number.isInteger(event.durationMs) ||

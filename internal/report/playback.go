@@ -11,11 +11,20 @@ type Playback struct {
 	Degraded, Restored           int
 	VideoSwitches, AudioSwitches int
 	MaxFrameGapMs                int64
-	VideoPaths                   *PlaybackPaths    `json:",omitempty"`
-	AudioPaths                   *PlaybackPaths    `json:",omitempty"`
-	LongGaps                     *PlaybackGaps     `json:",omitempty"`
-	Recovery                     *PlaybackRecovery `json:",omitempty"`
+	VideoPaths                   *PlaybackPaths       `json:",omitempty"`
+	AudioPaths                   *PlaybackPaths       `json:",omitempty"`
+	LongGaps                     *PlaybackGaps        `json:",omitempty"`
+	Recovery                     *PlaybackRecovery    `json:",omitempty"`
+	Concealment                  *PlaybackConcealment `json:",omitempty"`
 	video, audio                 selectedPath
+}
+
+// PlaybackConcealment counts sampling windows with replaced audio on a selected path.
+// MaxMs is the largest estimated total within a single sampling window.
+// Each viewer can report only the worst gallery input every five seconds.
+type PlaybackConcealment struct {
+	A, B  int
+	MaxMs int64
 }
 
 // PlaybackPaths counts each viewer's most recent valid choice in the
@@ -100,6 +109,14 @@ func (p *Playback) merge(other Playback) {
 	p.VideoSwitches += other.VideoSwitches
 	p.AudioSwitches += other.AudioSwitches
 	p.MaxFrameGapMs = max(p.MaxFrameGapMs, other.MaxFrameGapMs)
+	if c := other.Concealment; c != nil {
+		if p.Concealment == nil {
+			p.Concealment = new(PlaybackConcealment)
+		}
+		p.Concealment.A += c.A
+		p.Concealment.B += c.B
+		p.Concealment.MaxMs = max(p.Concealment.MaxMs, c.MaxMs)
+	}
 	if r := other.Recovery; r != nil {
 		if p.Recovery == nil {
 			p.Recovery = new(PlaybackRecovery)
@@ -127,6 +144,20 @@ func (g *group) recordPlayback(row telemetry.Row) {
 	tag := m[1]
 	p := g.playback[tag]
 	switch row.Kind {
+	case "playbackConcealment":
+		if row.Source != "audio" || row.At <= 0 || (row.Reason != "A" && row.Reason != "B") ||
+			row.Duration < 100 || row.Duration > 1500 {
+			return
+		}
+		if p.Concealment == nil {
+			p.Concealment = new(PlaybackConcealment)
+		}
+		if row.Reason == "A" {
+			p.Concealment.A++
+		} else {
+			p.Concealment.B++
+		}
+		p.Concealment.MaxMs = max(p.Concealment.MaxMs, row.Duration)
 	case "playbackRecovery":
 		if row.Source != "" || row.Reason != "restored" || row.Duration < 1 || row.Duration > 86400000 || row.At <= 0 {
 			return

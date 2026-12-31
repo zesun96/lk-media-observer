@@ -87,6 +87,7 @@ type Meeting = {
     Restored: number;
     MaxFrameGapMs: number;
     Recovery?: { Samples: number; MaxMs: number };
+    Concealment?: { A: number; B: number; MaxMs: number };
     LongGaps?: {
       Background: number;
       LateTimer: number;
@@ -615,6 +616,7 @@ function Table({
                         </button>
                       ) : e.kind === "playbackState" ||
                         e.kind === "playbackLongGap" ||
+                        e.kind === "playbackConcealment" ||
                         e.kind === "playbackRecovery" ||
                         e.kind === "playbackSelection" ||
                         e.kind === "playbackSwitch" ? (
@@ -636,6 +638,7 @@ function Table({
                   <td>{link(e.peer || "")}</td>
                   <td>
                     {e.kind === "playbackSwitch" ||
+                    e.kind === "playbackConcealment" ||
                     e.kind === "playbackSelection"
                       ? t(
                           e.source === "audio" ? "outputAudio" : "outputVideo",
@@ -1242,6 +1245,20 @@ function App({ demoRoute }: { demoRoute: boolean }) {
                             )}
                           </span>
                         )}
+                      </div>
+                    )}
+                    {directory.pair.Playback.Concealment && (
+                      <div
+                        className="row wrap choices"
+                        data-testid="playback-concealment"
+                      >
+                        <b>
+                          {t("concealmentPeak", directory.pair.Playback.Concealment)}
+                        </b>
+                        <span>
+                          {t("concealmentSamples", directory.pair.Playback.Concealment)}
+                        </span>
+                        <small>{t("concealmentNote")}</small>
                       </div>
                     )}
                     {directory.pair.Playback.LongGaps && (
