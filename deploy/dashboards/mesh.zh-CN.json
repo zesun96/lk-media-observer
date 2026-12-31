@@ -1148,8 +1148,8 @@
     },
     {
       "id": 21,
-      "title": "每分钟路由拒绝的原因",
-      "description": "旧身份租约仍有效且无法连接原区域时，网关拒绝本次请求。一次重连可能包含多次升级和验证请求。因容量或健康状态没有合适节点的请求单独计数。这里的原因是第 10 张图中无路由次数的子集。",
+      "title": "每分钟路由拒绝与取消等待",
+      "description": "旧身份租约仍有效且无法连接原区域时，网关拒绝本次请求。一次重连可能包含多次升级和验证请求。因容量或健康状态没有合适节点的请求单独计数。等待节点超时和因队满或排空无法开始等待也会计入第 10 张图中的无可用节点。取消等待单独展示，不计入拒绝总数。",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -1205,6 +1205,21 @@
           "refId": "C",
           "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_no_placement_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · 暂无可分配节点"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_expired_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 等待节点超时"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_refused_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 队满或排空未能等待"
+        },
+        {
+          "refId": "F",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_canceled_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 等待取消"
         }
       ]
     }

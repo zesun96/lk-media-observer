@@ -58,7 +58,7 @@ Panel 16 also shows `lk_mesh_edge_target_draining` per plane, region and RTC wor
 
 Panels 19 and 20 show open WebSockets and estimated upgrades in the last minute, grouped by plane, gateway region and signaling backend region. The second count includes reconnects. If West loses its workers but retains its gateways, compare West → East sessions with the RTC participant count in East. A sibling can own the RTC session on the same native bus. Confirm viewer protection and playback after migration. Older gateways lack these metrics.
 
-Panel 21 separates failed WebSocket handshakes and HTTP validations for an unavailable existing owner from requests with no acceptable new placement. These are subsets of the routing refusals in panel 10. A single reconnect may cause multiple attempts. Check panels 15, 17 and 18 for queue timeouts and the viewer report for actual media loss.
+Panel 21 separates failed WebSocket handshakes and HTTP validations for an unavailable existing owner from requests with no acceptable new placement. A timeout waiting for a healthy backend and a refusal to enter that queue also count toward panel 10's routing failures. A canceled wait counts separately. Check the client timeline and gateway drain history before attributing it to a network issue. A single reconnect may cause multiple attempts. Check panels 15, 17 and 18 for queue timeouts and the viewer report for actual media loss.
 
 ```powershell
 node tests/dashboards.cjs

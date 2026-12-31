@@ -58,7 +58,10 @@ assert.deepEqual(
 assert.equal(mesh.panels[15].fieldConfig.defaults.max, 1);
 assert.deepEqual(
   mesh.panels[20].targets.map((t) => t.expr.match(/lk_mesh_edge_(\w+)_total/)[1]),
-  ["owner_unavailable", "owner_validation_unavailable", "no_placement"],
+  [
+    "owner_unavailable", "owner_validation_unavailable", "no_placement",
+    "backend_wait_expired", "backend_wait_refused", "backend_wait_canceled",
+  ],
 );
 assert.deepEqual(mesh.panels.slice(18, 20).map((p) => p.targets[0].expr), [
   'sum by (mesh_plane, mesh_region, region) (lk_mesh_edge_target_open_websockets{mesh_role="edge"})',

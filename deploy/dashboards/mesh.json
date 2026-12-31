@@ -1148,8 +1148,8 @@
     },
     {
       "id": 21,
-      "title": "Routing refusals per minute by cause",
-      "description": "A gateway can refuse an upgrade or validation while ownership is still held and its target cannot be reached. Retries can generate several requests. New placement can also fail health or capacity checks. These counts are subsets of the no-route total in panel 10.",
+      "title": "Routing refusals and canceled waits per minute",
+      "description": "A gateway can refuse an upgrade or validation while ownership is still held and its target cannot be reached. Retries can generate several requests. New placement can also fail health or capacity checks. Panel 10 also counts timed out waits for a healthy backend and attempts blocked by a full or draining queue. Canceled waits are separate and do not increase the refusal count.",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -1205,6 +1205,21 @@
           "refId": "C",
           "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_no_placement_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · No eligible target"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_expired_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Backend wait expired"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_refused_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Backend queue full or draining"
+        },
+        {
+          "refId": "F",
+          "expr": "sum by (mesh_plane) (increase(lk_mesh_edge_backend_wait_canceled_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Backend wait canceled"
         }
       ]
     }
