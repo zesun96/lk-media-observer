@@ -1222,6 +1222,192 @@
           "legendFormat": "{{mesh_plane}} · 等待取消"
         }
       ]
+    },
+    {
+      "id": 22,
+      "title": "首次拼齐 RTP 包的路径",
+      "description": "接收端 SFU 向房间交付时，每个 RTP 包只计一次。混合表示首次拼齐一个包时两路都提供了分片。反馈、额外副本和租约失效的包不计入。客户端播放质量需另外检查。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"0\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 路径 0"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"1\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 路径 1"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"mixed\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 混合"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "100 毫秒内的 RTP 副本",
+      "description": "在配置两条 QUIC 路径的节点上，按首次拼齐后 100 毫秒内各路是否凑齐所有分片分类。混合表示两路合起来才能凑齐。节点换代或跟踪容量不足可能产生未知样本。两路都没收到的包无法统计。交付不会等待。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"both\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 两路完整"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"only0\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 仅路径 0 完整"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"only1\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 仅路径 1 完整"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"mixed\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 混合"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"unknown\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 未知"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "缺少第二份完整 RTP 副本的级联链路",
+      "description": "每个时刻取最高的八组。only0 或 only1 表示只有该路完整。mixed 表示两路各自不完整。两路时延差大也会使副本超出时间窗。请对照连通性、流量、客户端播放。0 和 1 表示同一对 SFU 的两条链路，A 和 B 表示客户端的两个独立会话。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 96,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(8, sum by (instance, peer, coverage) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=~\"only0|only1|mixed\"}[1m])))",
+          "legendFormat": "{{peer}} → {{instance}} · {{coverage}}"
+        }
+      ]
     }
   ]
 }

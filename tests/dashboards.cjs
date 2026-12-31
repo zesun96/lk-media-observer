@@ -28,7 +28,7 @@ assert.equal(english.refresh, chinese.refresh);
 assert.equal(english.uid, "lk-observer");
 assert.doesNotMatch(JSON.stringify(english.panels), /\p{Script=Han}/u);
 for (const p of chinese.panels) assert.match(p.title, /\p{Script=Han}/u);
-assert.deepEqual(layout(mesh, meshChinese, 21), layout(meshChinese, mesh, 21));
+assert.deepEqual(layout(mesh, meshChinese, 24), layout(meshChinese, mesh, 24));
 assert.match(
   mesh.panels[12].targets[0].expr,
   /lk_mesh_lease_renewals_total.*result!="ok"/,
@@ -69,6 +69,21 @@ assert.deepEqual(mesh.panels.slice(18, 20).map((p) => p.targets[0].expr), [
 ]);
 for (const p of mesh.panels.slice(18, 20))
   assert.equal(p.targets[0].legendFormat, "{{mesh_plane}} · {{mesh_region}} → {{region}}");
+for (const [n, name, group, keys] of [
+  [21, "merged", "source", ["0", "1", "mixed"]],
+  [22, "coverage", "coverage", ["both", "only0", "only1", "mixed", "unknown"]],
+]) {
+  const p = mesh.panels[n];
+  assert.equal(p.fieldConfig.defaults.unit, "pps");
+  assert.deepEqual(p.targets.map((x) => x.expr), keys.map((key) =>
+    'sum by (mesh_plane) (rate(lk_mesh_rtp_' + name +
+    '_total{mesh_role="sfu",' + group + '="' + key + '"}[1m]))',
+  ));
+}
+assert.equal(
+  mesh.panels[23].targets[0].expr,
+  'topk(8, sum by (instance, peer, coverage) (rate(lk_mesh_rtp_coverage_total{mesh_role="sfu",coverage=~"only0|only1|mixed"}[1m])))',
+);
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "sfu").length, 2);
 assert.equal(reserve.filter((t) => t.labels.mesh_role === "edge").length, 1);
 for (const t of reserve) {

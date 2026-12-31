@@ -79,6 +79,18 @@ node tests/dashboards.cjs
 
 The first pass checks dashboard parity offline with those environment variables unset. The second opens the existing read-only dashboard in headless Chrome, switches languages and verifies the selected time interval.
 
+### Are both cascade links contributing?
+
+Panels 5 and 6 show QUIC connections and bytes. Panels 22 to 24 count RTP packets assembled at the receiving SFU and dispatched to a room with a valid lease. The plots estimate packets per second over the preceding minute. Paths 0 and 1 connect a single pair of SFUs. A and B identify the two client sessions.
+
+| Panel | Interpretation |
+| --- | --- |
+| 22 First complete packet | `lk_mesh_rtp_merged_total` counts each packet once by the path that first contributed all pieces. Mixed means both paths supplied necessary fragments. One path may dominate because it is faster. |
+| 23 Copy coverage | `lk_mesh_rtp_coverage_total` counts complete copies available by 100 ms after first reassembly. `both` means either path was sufficient. `only0` or `only1` names the sole complete path. `mixed` required both. `unknown` covers exhausted tracking capacity or an interrupted observation. |
+| 24 Links | The eight highest rates per time step for incomplete redundancy. Arrows point from the remote peer to the receiving SFU. Check the total traffic and delay before attributing a higher count on a busy link to failure. |
+
+Panels 23 and 24 require two configured paths. The SFU continues forwarding immediately. The 100 ms interval measures processing at the receiving merger. Queuing, loss and delay can each cause incomplete copies. Packets missing on both paths are invisible. Compare client concealment, frame gaps, retransmissions and other receivers before assessing user impact.
+
 ### Did reservations temporarily cover the remaining capacity?
 
 In Mesh panel 9, compare attempted new WebSockets with the RTC count acknowledgments. Panel 17 shows the slots each gateway has reserved and how many requests are waiting for a slot. A slot can briefly overlap a participant already counted by the SFU. Panel 18 shows the one-minute increases for waits, later admissions, timeouts and refusals during overlap. Some outcomes occur in a later window. A timeout can also count as a refusal.

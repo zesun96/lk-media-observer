@@ -1222,6 +1222,192 @@
           "legendFormat": "{{mesh_plane}} · Backend wait canceled"
         }
       ]
+    },
+    {
+      "id": 22,
+      "title": "First complete RTP packets by path",
+      "description": "Count each packet once as the receiving SFU dispatches it to a room. Mixed means the first set of fragments used both paths. Counts exclude feedback, additional copies and unauthorized deliveries. Playback is measured separately.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"0\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Path 0"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"1\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Path 1"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_merged_total{mesh_role=\"sfu\",source=\"mixed\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Mixed"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "RTP copies within 100 ms",
+      "description": "On paired QUIC links, which paths had every piece by 100 ms after the first local reassembly? Mixed means only the union was complete. A restart or a full history can make a sample unknown. Packets lost on both routes are invisible. Delivery proceeds immediately.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"both\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Both"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"only0\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Path 0 only"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"only1\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Path 1 only"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"mixed\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Mixed"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (mesh_plane) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=\"unknown\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · Unknown"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Links delivering RTP without two complete copies",
+      "description": "The eight highest rates per time step. only0 or only1 identifies the complete path. mixed means neither was complete on its own. A large difference in delay can also exceed the window. Compare this with path connectivity, traffic and receiver playback. Paths 0 and 1 belong to one SFU pair and are distinct from the A and B client sessions.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 96,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(8, sum by (instance, peer, coverage) (rate(lk_mesh_rtp_coverage_total{mesh_role=\"sfu\",coverage=~\"only0|only1|mixed\"}[1m])))",
+          "legendFormat": "{{peer}} → {{instance}} · {{coverage}}"
+        }
+      ]
     }
   ]
 }
