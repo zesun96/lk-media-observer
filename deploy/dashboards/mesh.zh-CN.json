@@ -453,7 +453,7 @@
     {
       "id": 9,
       "title": "每分钟新接入与重连请求",
-      "description": "统计信令升级尝试。入会成功和实际媒体需要独立判断。",
+      "description": "统计信令升级尝试。入会成功和实际媒体需要独立判断。 开启限速的入口收到 RTC 节点已更新人数的确认后，计入“RTC 已计入”。",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -504,6 +504,11 @@
           "refId": "B",
           "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_owner_upgrades_total{mesh_role=\"edge\"}[1m]))",
           "legendFormat": "{{mesh_plane}} · 重连"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_joins_measured_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · RTC 已计入"
         }
       ]
     },
@@ -910,6 +915,130 @@
           "refId": "B",
           "expr": "max by (mesh_plane, region, node) (lk_mesh_edge_target_draining{mesh_role=\"edge\"})",
           "legendFormat": "SFU · {{mesh_plane}} · {{region}} · {{node}}"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "预留名额与等待入会的连接",
+      "description": "预留名额可能与已统计的 RTC 人数短暂重叠，下次有效探测后再结算。等待中的请求不占名额。每个入口独立计算。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(instance) (lk_mesh_edge_reserved{mesh_role=\"edge\"})",
+          "legendFormat": "{{instance}} · 已预留"
+        },
+        {
+          "refId": "B",
+          "expr": "lk_mesh_edge_capacity_queue{mesh_role=\"edge\"}",
+          "legendFormat": "{{instance}} · 等待名额"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "每分钟预留等待与放行结果",
+      "description": "实测仍有余量但被预留占满时，已鉴权的连接可以短暂等待。按平面对照等待、放行和超时，结果可能落在下个时间窗口。超时和拒绝可能重叠。",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lkprom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_capacity_waits_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 等待"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_capacity_admitted_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 等待后放行"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_capacity_timeouts_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 超时"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by(mesh_plane) (increase(lk_mesh_edge_overlap_refused_total{mesh_role=\"edge\"}[1m]))",
+          "legendFormat": "{{mesh_plane}} · 预留重叠时拒绝"
         }
       ]
     }

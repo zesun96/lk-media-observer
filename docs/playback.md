@@ -56,3 +56,9 @@ node tests/dashboards.cjs
 ```
 
 The first pass checks dashboard parity offline with those environment variables unset. The second opens the existing read-only dashboard in headless Chrome, switches languages and verifies the selected time interval.
+
+### Did reservations temporarily cover the remaining capacity?
+
+In Mesh panel 9, compare attempted new WebSockets with the RTC count acknowledgments. Panel 17 shows the slots each gateway has reserved and how many requests are waiting for a slot. A slot can briefly overlap a participant already counted by the SFU. Panel 18 shows the one-minute increases for waits, later admissions, timeouts and refusals during overlap. Some outcomes occur in a later window. A timeout can also count as a refusal.
+
+If these waits rise, compare the actual room size and the last valid capacity sample before changing limits. A paced regional gateway settles a confirmed ticket at the first successful probe begun after confirmation. Older workers use a four-second hold. Check both the gateway and the media path during recovery. A new WebSocket and continuous playback are separate measurements.
